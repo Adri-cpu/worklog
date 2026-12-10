@@ -1,0 +1,2274 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="worklog" />
+  <title>worklog</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+      background-color: #F5F5F7;
+      color: #1D1D1F;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .card {
+      background: #FFFFFF;
+      border-radius: 1rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 4px 12px rgba(0, 0, 0, 0.02);
+      border: 1px solid rgba(0, 0, 0, 0.05);
+    }
+    .dock {
+      bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    }
+    .backdrop-blur-modal {
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+  </style>
+</head>
+<body class="min-h-screen tnum">
+
+  <div class="max-w-xl mx-auto px-4 pt-4 sm:pt-6">
+    <!-- EN-TÊTE MINIMALISTE (AUCUN COMPTEUR À DROITE) -->
+    <header class="flex items-center justify-start mb-4 px-0.5">
+      <h1 class="text-xl font-bold tracking-tight text-neutral-900">worklog</h1>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- ONGLET 1 : CONGÉS (Index 1 - Gauche)                      -->
+    <!-- ========================================================= -->
+    <section id="tab-conges" class="hidden space-y-4">
+      <!-- 2 Cartes compteurs -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="card p-4">
+          <span class="text-xs font-semibold text-amber-700">Jours à rattraper</span>
+          <div id="cgComp" class="text-2xl font-bold mt-1 text-neutral-900">0 j</div>
+          <div id="cgCompSub" class="text-[11px] text-neutral-400 mt-0.5">0 gagné - 0 utilisé</div>
+        </div>
+        <div class="card p-4">
+          <span class="text-xs font-semibold text-emerald-700">Congés payés</span>
+          <div id="cgPto" class="text-2xl font-bold mt-1 text-neutral-900">10 / 10 j</div>
+          <div id="cgPtoSub" class="text-[11px] text-neutral-400 mt-0.5">0 jour posé</div>
+        </div>
+      </div>
+
+      <!-- Bouton rapide poser un congé / récup -->
+      <button type="button" onclick="openOffModal()" class="w-full h-10 rounded-2xl bg-neutral-900 text-white text-xs font-semibold hover:bg-neutral-800 active:scale-[0.99] transition shadow-sm">
+        + Poser un congé / récup
+      </button>
+
+      <!-- Liste Dimanches & Jours fériés travaillés (Noms en ANGLAIS + heures travaillées) -->
+      <div class="space-y-1.5">
+        <h2 class="px-1 text-xs font-semibold uppercase tracking-wider text-neutral-400">Dimanches &amp; Jours fériés travaillés</h2>
+        <div id="listWorkedSunHol" class="card divide-y divide-neutral-100 overflow-hidden"></div>
+      </div>
+
+      <!-- Liste Jours off posés -->
+      <div class="space-y-1.5">
+        <h2 class="px-1 text-xs font-semibold uppercase tracking-wider text-neutral-400">Jours off posés (-8h cible)</h2>
+        <div id="listDaysOff" class="card divide-y divide-neutral-100 overflow-hidden"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ONGLET 2 : DÉPENSES (Index 2 - Icône ¥)                   -->
+    <!-- ========================================================= -->
+    <section id="tab-depenses" class="hidden space-y-4">
+      <!-- Carte Solde Global Unique -->
+      <div class="rounded-2xl bg-neutral-900 text-white p-5 shadow-md space-y-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-neutral-400 font-medium">Reste à rembourser</span>
+          <span id="expBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white/10">Solde global</span>
+        </div>
+        <div id="expBalance" class="text-4xl font-bold tracking-tight">0 ¥</div>
+        <div class="grid grid-cols-3 gap-2 pt-3 border-t border-white/10 text-xs">
+          <div>
+            <span class="text-neutral-400 block text-[11px]">Transports</span>
+            <strong id="expTrans">0 ¥</strong>
+          </div>
+          <div>
+            <span class="text-neutral-400 block text-[11px]">Spéciales</span>
+            <strong id="expSpec">0 ¥</strong>
+          </div>
+          <div>
+            <span class="text-neutral-400 block text-[11px]">Remboursé</span>
+            <strong id="expReimb" class="text-emerald-400">0 ¥</strong>
+          </div>
+        </div>
+        <button type="button" onclick="openReimbModal()" class="w-full h-10 rounded-xl bg-white text-neutral-900 text-xs font-bold hover:bg-neutral-100 active:scale-[0.99] transition">
+          + Nouveau remboursement
+        </button>
+      </div>
+
+      <!-- Dépenses spéciales & Factures -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Dépenses spéciales &amp; Factures</h2>
+          <button type="button" onclick="openSpecModal()" class="text-xs font-bold text-neutral-900 hover:opacity-75">+ Ajouter</button>
+        </div>
+        <div id="listSpecials" class="card divide-y divide-neutral-100 overflow-hidden"></div>
+      </div>
+
+      <!-- Remboursements reçus -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Remboursements reçus</h2>
+          <button type="button" onclick="openReimbModal()" class="text-xs font-bold text-neutral-900 hover:opacity-75">+ Ajouter</button>
+        </div>
+        <div id="listReimbs" class="card divide-y divide-neutral-100 overflow-hidden"></div>
+      </div>
+
+      <!-- Récap mensuel des transports -->
+      <div class="space-y-1.5">
+        <h2 class="px-1 text-xs font-semibold uppercase tracking-wider text-neutral-400">Transports par mois</h2>
+        <div id="listMonthTrans" class="card divide-y divide-neutral-100 overflow-hidden"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ONGLET 3 : JOURNÉE (Index 3 - Centre - Ouvert par défaut) -->
+    <!-- ========================================================= -->
+    <section id="tab-journee" class="space-y-3.5">
+      <!-- Barre de date -->
+      <div class="card p-2.5 flex items-center justify-between gap-1">
+        <button type="button" onclick="shiftDate(-1)" class="w-9 h-9 rounded-xl flex items-center justify-center text-neutral-600 hover:bg-neutral-100 active:scale-95" aria-label="Jour précédent">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <label class="relative flex-1 text-center cursor-pointer py-0.5">
+          <div id="lblDate" class="text-sm sm:text-base font-semibold capitalize">Vendredi 4 sept. 2026</div>
+          <div id="lblBadge" class="mt-0.5"></div>
+          <input type="date" id="inpDate" onchange="setDate(this.value)" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+        </label>
+        <div class="flex items-center gap-1">
+          <button type="button" onclick="setDate(todayISO())" class="px-2.5 py-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200/80 text-xs font-semibold text-neutral-700">Auj.</button>
+          <button type="button" onclick="shiftDate(1)" class="w-9 h-9 rounded-xl flex items-center justify-center text-neutral-600 hover:bg-neutral-100 active:scale-95" aria-label="Jour suivant">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Carte Formulaire -->
+      <form onsubmit="saveDay(event)" class="card p-4 space-y-3.5">
+        <!-- Horaires & Pause -->
+        <div id="boxHours" class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Horaires</span>
+            <div class="flex items-center gap-1.5">
+              <span id="pillNight" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">+1j</span>
+              <span id="pillDur" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-neutral-900 text-white">0h00</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-neutral-50 rounded-xl px-3 py-2 border border-neutral-200/70 focus-within:border-neutral-900 focus-within:bg-white">
+              <label for="inpStart" class="block text-[11px] text-neutral-400 font-medium">Arrivée</label>
+              <input type="time" id="inpStart" oninput="updateLiveDur()" class="w-full bg-transparent text-base font-semibold focus:outline-none" />
+            </div>
+            <div class="bg-neutral-50 rounded-xl px-3 py-2 border border-neutral-200/70 focus-within:border-neutral-900 focus-within:bg-white">
+              <div class="flex items-center justify-between">
+                <label for="inpEnd" class="text-[11px] text-neutral-400 font-medium">Départ</label>
+                <button type="button" onclick="clearHours()" class="text-[11px] text-neutral-400 hover:text-rose-500">Vider</button>
+              </div>
+              <input type="time" id="inpEnd" oninput="updateLiveDur()" class="w-full bg-transparent text-base font-semibold focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- Pause -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-neutral-500">Pause</span>
+              <div class="flex items-center gap-1">
+                <input type="number" id="inpBreak" min="0" max="600" step="5" value="0" oninput="syncPills();updateLiveDur()" class="w-16 text-right bg-neutral-50 border border-neutral-200 rounded-lg px-2 py-0.5 text-xs font-semibold focus:outline-none focus:border-neutral-900" />
+                <span class="text-xs text-neutral-400">min</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5" id="pillsBreak"></div>
+          </div>
+        </div>
+
+        <!-- Transport (¥) -->
+        <div class="pt-3 border-t border-neutral-100 space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="inpTrans" class="text-xs font-medium text-neutral-500">Transport quotidien</label>
+            <div class="relative w-28">
+              <input type="number" id="inpTrans" min="0" step="1" value="0" oninput="syncPills()" class="w-full text-right bg-neutral-50 border border-neutral-200 rounded-xl pl-2 pr-6 py-1 text-sm font-semibold focus:outline-none focus:border-neutral-900" />
+              <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-neutral-400 font-semibold">¥</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5" id="pillsTrans"></div>
+        </div>
+
+        <!-- Accordéon Dépense spéciale, Note & Facture -->
+        <div class="pt-2 border-t border-neutral-100">
+          <button type="button" onclick="toggleExtra()" class="w-full flex items-center justify-between py-1 text-xs font-semibold text-neutral-500 hover:text-neutral-900">
+            <span id="lblExtraToggle">+ Dépense spéciale, note ou facture</span>
+            <span id="lblExtraHint" class="text-indigo-600"></span>
+          </button>
+          <div id="boxExtra" class="hidden pt-2.5 space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-neutral-50 rounded-xl px-3 py-2 border border-neutral-200/70">
+                <label for="inpSpec" class="block text-[11px] text-neutral-400">Dépense spéciale (¥)</label>
+                <input type="number" id="inpSpec" min="0" step="1" value="0" oninput="syncExtraUI()" class="w-full bg-transparent text-sm font-semibold focus:outline-none" />
+              </div>
+              <div class="bg-neutral-50 rounded-xl px-3 py-2 border border-neutral-200/70">
+                <label for="inpNote" class="block text-[11px] text-neutral-400">Note / Tournage</label>
+                <input type="text" id="inpNote" oninput="syncExtraUI()" placeholder="Ex. Taxi, shooting..." class="w-full bg-transparent text-sm focus:outline-none" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 bg-neutral-50 rounded-xl px-3 py-2 border border-neutral-200/70">
+              <span id="lblReceipt" class="text-xs text-neutral-500 truncate">Aucune facture</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="btnViewRcp" onclick="openReceipt(S.date)" class="hidden px-2.5 py-1 rounded-lg bg-white border border-neutral-200 text-xs font-semibold">Voir</button>
+                <button type="button" id="btnDelRcp" onclick="clearPendingReceipt()" class="hidden px-2 py-1 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50">✕</button>
+                <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-white border border-neutral-200 text-xs font-semibold text-neutral-700 hover:bg-neutral-100">
+                  <span>Facture</span>
+                  <input type="file" id="inpFile" accept="image/*,application/pdf" onchange="pickFormFile(event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Case à cocher "Poser un day off" EN BAS, juste avant "Enregistrer la journée" -->
+        <div id="boxDayOff" class="pt-3 border-t border-neutral-100 flex items-center justify-between gap-2 flex-wrap">
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" id="chkOff" onchange="syncFormUI()" class="w-4 h-4 rounded accent-neutral-900" />
+            <span class="text-xs sm:text-sm font-medium text-neutral-800">Poser un day off <span class="text-neutral-400">(-8h cible)</span></span>
+          </label>
+          <div id="segOff" class="hidden bg-neutral-100 p-0.5 rounded-xl inline-flex text-xs font-semibold">
+            <button type="button" id="btnOffPto" onclick="setOffType('pto')" class="px-2.5 py-1 rounded-[10px] bg-white shadow-sm text-neutral-900">Congé payé</button>
+            <button type="button" id="btnOffComp" onclick="setOffType('comp')" class="px-2.5 py-1 rounded-[10px] text-neutral-500">Récup</button>
+          </div>
+        </div>
+
+        <!-- Boutons Enregistrer / Supprimer -->
+        <div class="pt-1 flex items-center gap-2">
+          <button type="button" id="btnDelDay" onclick="deleteDay()" class="hidden w-10 h-10 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 items-center justify-center hover:bg-rose-100 shrink-0" title="Effacer la journée">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+          <button type="submit" class="flex-1 h-10 rounded-xl bg-neutral-900 text-white text-sm font-semibold hover:bg-neutral-800 active:scale-[0.99] transition">
+            Enregistrer la journée
+          </button>
+        </div>
+      </form>
+
+      <!-- Liste mensuelle des entrées (avec toggle Tous les jours) -->
+      <div class="space-y-2 pt-1">
+        <div class="flex items-center justify-between px-1">
+          <div class="flex items-center gap-1">
+            <button type="button" onclick="shiftListMonth(-1)" class="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-500 hover:bg-neutral-200/70">‹</button>
+            <span id="lblListMonth" class="text-xs font-bold uppercase tracking-wider text-neutral-600 min-w-[120px] text-center">Septembre 2026</span>
+            <button type="button" onclick="shiftListMonth(1)" class="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-500 hover:bg-neutral-200/70">›</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="lblListCount" class="text-xs text-neutral-400"></span>
+            <button type="button" id="btnToggleAllDays" onclick="toggleShowAllDays()" class="px-2 py-0.5 rounded-lg bg-neutral-200/70 text-[11px] font-semibold text-neutral-600 hover:bg-neutral-200">
+              Tous les jours
+            </button>
+          </div>
+        </div>
+        <div id="listMonthEntries" class="card divide-y divide-neutral-100 overflow-hidden"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ONGLET 4 : RÉCAP (Index 4)                                -->
+    <!-- ========================================================= -->
+    <section id="tab-recap" class="hidden space-y-4">
+      <!-- Carte Semaine -->
+      <div class="card p-4 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Semaine</div>
+            <div id="wkTitle" class="text-sm font-bold"></div>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" onclick="shiftWeek(-1)" class="w-8 h-8 rounded-xl bg-neutral-100 hover:bg-neutral-200/70 font-bold text-neutral-600">‹</button>
+            <button type="button" onclick="S.weekMon=mondayOf(S.date);renderRecap()" class="px-2.5 py-1.5 rounded-xl bg-neutral-100 text-[11px] font-semibold text-neutral-600">Actuelle</button>
+            <button type="button" onclick="shiftWeek(1)" class="w-8 h-8 rounded-xl bg-neutral-100 hover:bg-neutral-200/70 font-bold text-neutral-600">›</button>
+          </div>
+        </div>
+
+        <div class="flex items-baseline justify-between">
+          <div>
+            <span id="wkHours" class="text-3xl font-bold tracking-tight">0h00</span>
+            <span id="wkTarget" class="text-sm text-neutral-400 font-medium"> / 40h</span>
+          </div>
+          <span id="wkOt" class="text-xs font-bold px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-500">0h sup</span>
+        </div>
+
+        <div class="space-y-1">
+          <div class="h-2.5 rounded-full bg-neutral-100 overflow-hidden flex">
+            <div id="wkBar" class="h-full bg-neutral-900 transition-all"></div>
+            <div id="wkBarOt" class="h-full bg-indigo-500 transition-all"></div>
+          </div>
+          <div id="wkSub" class="text-[11px] text-neutral-400"></div>
+        </div>
+
+        <!-- Encart Dim. & J. fériés : NOMBRE DE JOURS uniquement -->
+        <div class="rounded-xl bg-amber-50/80 border border-amber-200/70 px-3 py-2 flex items-center justify-between text-xs">
+          <span class="text-amber-900 font-medium">Dim. &amp; J. fériés : <strong id="wkSunDays">0 j</strong></span>
+          <span id="wkSunComp" class="font-bold text-amber-800 bg-amber-200/70 px-2 py-0.5 rounded-full">0 j récup</span>
+        </div>
+
+        <!-- Graphique 7 jours -->
+        <div id="wkChart" class="grid grid-cols-7 gap-1.5 items-end h-28 pt-2"></div>
+      </div>
+
+      <!-- Carte Mois -->
+      <div class="card p-4 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Mois</div>
+            <div id="moTitle" class="text-sm font-bold capitalize"></div>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" onclick="shiftRecapMonth(-1)" class="w-8 h-8 rounded-xl bg-neutral-100 hover:bg-neutral-200/70 font-bold text-neutral-600">‹</button>
+            <button type="button" onclick="S.recapYM=S.date.slice(0,7);renderRecap()" class="px-2.5 py-1.5 rounded-xl bg-neutral-100 text-[11px] font-semibold text-neutral-600">Actuel</button>
+            <button type="button" onclick="shiftRecapMonth(1)" class="w-8 h-8 rounded-xl bg-neutral-100 hover:bg-neutral-200/70 font-bold text-neutral-600">›</button>
+          </div>
+        </div>
+
+        <div class="flex items-baseline justify-between">
+          <div>
+            <span id="moHours" class="text-3xl font-bold tracking-tight">0h00</span>
+            <span id="moTarget" class="text-sm text-neutral-400 font-medium"> / 160h</span>
+          </div>
+          <span id="moOt" class="text-xs font-bold px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-500">0h sup</span>
+        </div>
+
+        <div class="space-y-1">
+          <div class="h-2.5 rounded-full bg-neutral-100 overflow-hidden flex">
+            <div id="moBar" class="h-full bg-neutral-900 transition-all"></div>
+            <div id="moBarOt" class="h-full bg-indigo-500 transition-all"></div>
+          </div>
+          <div id="moSub" class="text-[11px] text-neutral-400"></div>
+        </div>
+
+        <!-- Encarts Jours Lun-Sam & Dim. & J. fériés (NOMBRE DE JOURS) -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="rounded-xl bg-neutral-50 border border-neutral-200/60 p-2.5">
+            <span class="text-[11px] text-neutral-400 block">Jours Lun–Sam (hors fériés)</span>
+            <span id="moDays" class="text-sm font-bold">0 j</span>
+          </div>
+          <div class="rounded-xl bg-amber-50/80 border border-amber-200/70 p-2.5">
+            <span class="text-[11px] text-amber-800 block">Dim. &amp; J. fériés</span>
+            <span id="moSunDays" class="text-sm font-bold text-amber-950">0 j</span>
+          </div>
+        </div>
+
+        <!-- Graphique des semaines du mois -->
+        <div class="pt-2 border-t border-neutral-100">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 mb-2">Semaines du mois (Lun–Sam hors fériés)</div>
+          <div id="moWeeksChart" class="flex items-end gap-2 h-24"></div>
+        </div>
+      </div>
+
+      <!-- En bas de Récap : Moyenne d'heures sup / mois -->
+      <div class="card p-4 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Moyenne d'heures sup / mois</div>
+          <div id="avgOtSub" class="text-xs text-neutral-400 mt-0.5">Total +0h00 • 0 mois travaillé</div>
+        </div>
+        <div id="avgOtVal" class="text-xl font-bold tracking-tight text-indigo-700">+0h00 / mois</div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ONGLET 5 : RÉGLAGES (Index 5 - Engrenage)                 -->
+    <!-- ========================================================= -->
+    <section id="tab-reglages" class="hidden space-y-4">
+      <!-- Synchronisation Cloud via GitHub Gist Secret (comme mon-budget) -->
+      <div class="card p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-neutral-900">Synchronisation GitHub (Gist Secret)</h2>
+            <p id="ghStatus" class="text-[11px] text-neutral-400 mt-0.5">Non configuré</p>
+          </div>
+          <span id="ghBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-500">Hors-ligne</span>
+        </div>
+
+        <div class="space-y-2">
+          <div>
+            <label class="block text-[11px] text-neutral-400 mb-1">Clé GitHub (ghp_...)</label>
+            <div class="relative">
+              <input type="password" id="ghToken" oninput="saveGhConfig()" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off" class="w-full bg-neutral-50 border border-neutral-200 rounded-xl pl-3 pr-10 py-2 text-xs font-medium focus:outline-none focus:border-neutral-900" />
+              <button type="button" onclick="toggleGhToken()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-800 p-1" aria-label="Afficher ou masquer la clé">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-neutral-400 mb-1">ID du Gist Secret <span class="text-neutral-300">(auto : worklog-data.json)</span></label>
+            <input type="text" id="ghGistId" oninput="saveGhConfig()" placeholder="Automatique (créé ou détecté tout seul)" autocomplete="off" class="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-neutral-900" />
+          </div>
+        </div>
+
+        <label class="flex items-center justify-between pt-1 cursor-pointer select-none">
+          <span class="text-xs font-medium text-neutral-700">Synchro automatique (auto-push &amp; ouverture)</span>
+          <input type="checkbox" id="ghAuto" onchange="saveGhConfig()" class="w-4 h-4 rounded accent-neutral-900" />
+        </label>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="ghPush(false)" class="h-9 rounded-xl bg-neutral-900 text-white text-xs font-semibold hover:bg-neutral-800 active:scale-[0.99] transition">
+            Push (Sauvegarder)
+          </button>
+          <button type="button" onclick="ghPull(false)" class="h-9 rounded-xl bg-neutral-100 text-neutral-800 text-xs font-semibold hover:bg-neutral-200/80 active:scale-[0.99] transition">
+            Pull (Récupérer)
+          </button>
+        </div>
+      </div>
+
+      <!-- Nouveau Contrat (Reset Janvier) -->
+      <div class="card p-4 space-y-3 border-rose-200/80">
+        <div>
+          <h2 class="text-sm font-bold text-neutral-900">Nouveau Contrat (Reset Janvier)</h2>
+          <p class="text-xs text-neutral-500 mt-0.5 leading-relaxed">Efface les données du stage 2026 (entrées, dépenses, factures, remboursements), remet 10 j de congés payés et ouvre le 1er janvier 2027.</p>
+        </div>
+        <button type="button" onclick="openModal('modReset')" class="w-full h-10 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition">
+          Nouveau Contrat (Reset Janvier)
+        </button>
+      </div>
+
+      <!-- Quota Congés & Tarifs Transports Favoris -->
+      <div class="card p-4 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-sm font-semibold">Quota congés payés</div>
+            <div class="text-xs text-neutral-400">Nombre de jours initiaux</div>
+          </div>
+          <input type="number" id="inpQuota" min="0" max="60" step="0.5" onchange="updateQuota(this.value)" class="w-20 text-right bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-1.5 text-sm font-bold focus:outline-none focus:border-neutral-900" />
+        </div>
+
+        <div class="pt-3 border-t border-neutral-100 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold">Tarifs de transport favoris (¥)</span>
+            <span class="text-[11px] text-neutral-400">5 boutons rapides</span>
+          </div>
+          <input type="text" id="inpPresets" onchange="updateTransPresets(this.value)" placeholder="0, 227, 360, 407, 454" class="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-neutral-900" />
+        </div>
+      </div>
+
+      <!-- Jours fériés personnalisés -->
+      <div class="card p-4 space-y-3">
+        <div>
+          <div class="text-sm font-semibold">Jours fériés perso (English)</div>
+          <div class="text-xs text-neutral-400">En complément du calendrier japonais officiel 2026–2027</div>
+        </div>
+        <form onsubmit="addCustomHoliday(event)" class="flex gap-1.5">
+          <input type="date" id="inpHolDate" required class="bg-neutral-50 border border-neutral-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-neutral-900" />
+          <input type="text" id="inpHolName" required placeholder="Ex. Company Holiday" class="flex-1 min-w-0 bg-neutral-50 border border-neutral-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-neutral-900" />
+          <button type="submit" class="px-3 py-1.5 rounded-xl bg-neutral-900 text-white text-xs font-bold shrink-0">+</button>
+        </form>
+        <div id="listCustomHols" class="divide-y divide-neutral-100 text-xs"></div>
+      </div>
+
+      <!-- Export / Import / Recharger Stage 2026 -->
+      <div class="card divide-y divide-neutral-100 overflow-hidden text-sm">
+        <button type="button" onclick="exportCSV()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-neutral-50 font-medium text-left">
+          <span>Exporter en CSV (Excel / Google Sheets)</span>
+          <span class="text-xs text-neutral-400">↓ CSV</span>
+        </button>
+        <button type="button" onclick="exportJSON()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-neutral-50 font-medium text-left">
+          <span>Exporter une sauvegarde complète (.json)</span>
+          <span class="text-xs text-neutral-400">↓ JSON</span>
+        </button>
+        <label class="cursor-pointer w-full px-4 py-3.5 flex items-center justify-between hover:bg-neutral-50 font-medium">
+          <span>Importer une sauvegarde (.json)</span>
+          <span class="text-xs text-neutral-400">↑ JSON</span>
+          <input type="file" accept=".json,application/json" onchange="importJSON(event)" class="hidden" />
+        </label>
+        <button type="button" onclick="openModal('modSeed')" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-neutral-50 text-neutral-600 text-left">
+          <span>Recharger données de test (Stage 2026)</span>
+          <span class="text-xs text-neutral-400">Stage</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- =========================================================== -->
+  <!-- BARRE FLOTTANTE EN BAS (5 ICÔNES UNIQUEMENT, SANS TEXTE)    -->
+  <!-- Ordre : Congés | Dépenses (¥) | Journée | Récap | Réglages  -->
+  <!-- =========================================================== -->
+  <nav class="dock fixed left-1/2 -translate-x-1/2 z-40 backdrop-blur-xl bg-white/90 shadow-lg border border-black/10 rounded-full px-5 py-2.5 flex items-center gap-3.5 sm:gap-5">
+    <!-- 1. Congés (Soleil) -->
+    <button type="button" onclick="goTab('conges')" data-tab="conges" aria-label="Congés" class="navbtn flex items-center justify-center w-11 h-10 rounded-full transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+      </svg>
+    </button>
+
+    <!-- 2. Dépenses (Symbole Yen ¥) -->
+    <button type="button" onclick="goTab('depenses')" data-tab="depenses" aria-label="Dépenses" class="navbtn flex items-center justify-center w-11 h-10 rounded-full transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6 4l6 8 6-8M12 12v8M8 13h8M8 16.5h8"/>
+      </svg>
+    </button>
+
+    <!-- 3. Journée (Centre - Horloge) -->
+    <button type="button" onclick="goTab('journee')" data-tab="journee" aria-label="Journée" class="navbtn flex items-center justify-center w-11 h-10 rounded-full transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/>
+      </svg>
+    </button>
+
+    <!-- 4. Récap (Graphique en barres) -->
+    <button type="button" onclick="goTab('recap')" data-tab="recap" aria-label="Récap" class="navbtn flex items-center justify-center w-11 h-10 rounded-full transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M18 20V10M12 20V4M6 20v-6"/>
+      </svg>
+    </button>
+
+    <!-- 5. Réglages (Engrenage / Roue crantée) -->
+    <button type="button" onclick="goTab('reglages')" data-tab="reglages" aria-label="Réglages" class="navbtn flex items-center justify-center w-11 h-10 rounded-full transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+      </svg>
+    </button>
+  </nav>
+
+  <!-- =========================================================== -->
+  <!-- MODALES                                                     -->
+  <!-- =========================================================== -->
+
+  <!-- Modale Poser un Congé / Récup rapide -->
+  <div id="modOff" class="hidden fixed inset-0 z-50 backdrop-blur-modal flex items-end sm:items-center justify-center p-3">
+    <form onsubmit="saveQuickOff(event)" class="bg-white rounded-2xl w-full max-w-sm p-5 space-y-3.5 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Poser un congé / récup</h3>
+        <button type="button" onclick="closeModal('modOff')" class="w-7 h-7 rounded-full bg-neutral-100 text-neutral-500 font-bold">✕</button>
+      </div>
+      <div>
+        <label class="text-xs text-neutral-500 block mb-1">Date (Lun–Ven hors férié)</label>
+        <input type="date" id="qoDate" required class="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-neutral-900" />
+      </div>
+      <div>
+        <label class="text-xs text-neutral-500 block mb-1">Type de jour off</label>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="qoBtnPto" onclick="setQoType('pto')" class="py-2 rounded-xl text-xs font-bold border bg-neutral-900 text-white border-neutral-900">Congé payé</button>
+          <button type="button" id="qoBtnComp" onclick="setQoType('comp')" class="py-2 rounded-xl text-xs font-bold border bg-neutral-50 text-neutral-600 border-neutral-200">Récup</button>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-neutral-500 block mb-1">Note (optionnel)</label>
+        <input type="text" id="qoNote" placeholder="Ex. Vacances, repos..." class="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-neutral-900" />
+      </div>
+      <button type="submit" class="w-full h-10 rounded-xl bg-neutral-900 text-white text-sm font-semibold">Valider (-8h cible)</button>
+    </form>
+  </div>
+
+  <!-- Modale Remboursement (Ajout / Édition) -->
+  <div id="modReimb" class="hidden fixed inset-0 z-50 backdrop-blur-modal flex items-end sm:items-center justify-center p-3">
+    <form onsubmit="saveReimb(event)" class="bg-white rounded-2xl w-full max-w-sm p-5 space-y-3.5 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 id="rmbModalTitle" class="text-base font-bold">Nouveau remboursement</h3>
+        <button type="button" onclick="closeModal('modReimb')" class="w-7 h-7 rounded-full bg-neutral-100 text-neutral-500 font-bold">✕</button>
+      </div>
+      <input type="hidden" id="rmbId" value="" />
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label class="text-xs text-neutral-500">Montant (¥)</label>
+          <button type="button" id="btnSettle" onclick="settleAll()" class="text-xs font-bold text-indigo-600">Tout solder</button>
+        </div>
+        <input type="number" id="rmbAmt" required min="1" step="1" class="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-lg font-bold focus:outline-none focus:border-neutral-900" />
+      </div>
+      <div>
+        <label class="text-xs text-neutral-500 block mb-1">Date</label>
+        <input type="date" id="rmbDate" required class="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-neutral-900" />
+      </div>
+      <div>
+        <label class="text-xs text-neutral-500 block mb-1">Note (optionnel)</label>
+        <input type="text" id="rmbNote" placeholder="Ex. Virement note de frais" class="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-neutral-900" />
+      </div>
+      <button type="submit" class="w-full h-10 rounded-xl bg-neutral-900 text-white text-sm font-semibold">Enregistrer</button>
+    </form>
+  </div>
+
+  <!-- Modale Dépense Spéciale -->
+  <div id="modSpec" class="hidden fixed inset-0 z-50 backdrop-blur-modal flex items-end sm:items-center justify-center p-3">
+    <form onsubmit="saveSpecModal(event)" class="bg-white rounded-2xl w-full max-w-sm p-5 space-y-3.5 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Dépense spéciale</h3>
+        <button type="button" onclick="closeModal('modSpec')" class="w-7 h-7 rounded-full bg-neutral-100 text-neutral-500 font-bold">✕</button>
+      </div>
+      <div>
+        <label class="text-xs text-neutral-500 block mb-1">Date</label>
+        <input type="date" id="spDate" required onchange="fillSpecModal(this.value)" class="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-sm font-semibold" />
+      </div>
+      <div>
+        <label class="text-xs text-neutral-500 block mb-1">Montant (¥)</label>
+        <input type="number" id="spAmt" required min="0" step="1" class="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-lg font-bold" />
+      </div>
+      <div>
+        <label class="text-xs text-neutral-500 block mb-1">Motif / Note</label>
+        <input type="text" id="spNote" required placeholder="Ex. Taxi tournage" class="w-full bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-sm" />
+      </div>
+      <label class="cursor-pointer flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-dashed border-neutral-300 bg-neutral-50 text-xs font-semibold text-neutral-700 hover:bg-neutral-100">
+        <span id="spFileLbl" class="truncate">Joindre une facture (Photo / PDF)</span>
+        <input type="file" id="spFile" accept="image/*,application/pdf" onchange="pickSpecFile(event)" class="hidden" />
+      </label>
+      <button type="submit" class="w-full h-10 rounded-xl bg-neutral-900 text-white text-sm font-semibold">Enregistrer</button>
+    </form>
+  </div>
+
+  <!-- Modale Visionneuse Facture -->
+  <div id="modViewer" class="hidden fixed inset-0 z-50 backdrop-blur-modal flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-neutral-100 flex items-center justify-between gap-2">
+        <span id="vwTitle" class="text-sm font-bold truncate">Facture</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="vwDl" href="#" download="facture" class="px-2.5 py-1 rounded-lg bg-neutral-100 text-xs font-semibold">Télécharger</a>
+          <button type="button" onclick="closeViewer()" class="w-7 h-7 rounded-full bg-neutral-100 text-neutral-500 font-bold">✕</button>
+        </div>
+      </div>
+      <div id="vwBody" class="flex-1 overflow-auto bg-neutral-100 p-3 flex items-center justify-center min-h-[260px]"></div>
+    </div>
+  </div>
+
+  <!-- Modale Confirmation Nouveau Contrat (Reset Janvier) -->
+  <div id="modReset" class="hidden fixed inset-0 z-50 backdrop-blur-modal flex items-end sm:items-center justify-center p-3">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-5 space-y-3.5 shadow-xl">
+      <h3 class="text-base font-bold">Nouveau Contrat (Reset Janvier)</h3>
+      <p class="text-xs text-neutral-500 leading-relaxed">Toutes les entrées du stage, dépenses, factures et remboursements seront effacés. Les congés payés seront remis à 10 j et la date sera placée sur le 1er janvier 2027.</p>
+      <button type="button" onclick="exportJSON()" class="w-full h-9 rounded-xl border border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-700 hover:bg-neutral-100">
+        ↓ Sauvegarder mes données actuelles (.json)
+      </button>
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="closeModal('modReset')" class="flex-1 h-10 rounded-xl bg-neutral-100 text-xs font-semibold">Annuler</button>
+        <button type="button" onclick="resetJanuary()" class="flex-1 h-10 rounded-xl bg-rose-600 text-white text-xs font-bold">Tout remettre à zéro</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Recharger Test Stage 2026 -->
+  <div id="modSeed" class="hidden fixed inset-0 z-50 backdrop-blur-modal flex items-end sm:items-center justify-center p-3">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-5 space-y-3.5 shadow-xl">
+      <h3 class="text-base font-bold">Recharger le Stage 2026 ?</h3>
+      <p class="text-xs text-neutral-500 leading-relaxed">Remplace les données actuelles par l'historique complet de Mars à Septembre 2026 (solde restant : 23 ¥).</p>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeModal('modSeed')" class="flex-1 h-10 rounded-xl bg-neutral-100 text-xs font-semibold">Annuler</button>
+        <button type="button" onclick="reloadSeed()" class="flex-1 h-10 rounded-xl bg-neutral-900 text-white text-xs font-bold">Recharger</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de notification -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-2 transition-all duration-200 px-4 py-2 rounded-full bg-neutral-900 text-white text-xs font-semibold shadow-lg"></div>
+
+  <!-- =========================================================== -->
+  <!-- LOGIQUE JAVASCRIPT COMPLÈTE & AUTONOME                      -->
+  <!-- =========================================================== -->
+  <script>
+    // Jours fériés japonais officiels 2026 & 2027 (Noms en ANGLAIS)
+    const OFFICIAL_HOLIDAYS = {
+      "2026-01-01": "New Year's Day",
+      "2026-01-12": "Coming of Age Day",
+      "2026-02-11": "National Foundation Day",
+      "2026-02-23": "Emperor's Birthday",
+      "2026-03-20": "Vernal Equinox Day",
+      "2026-04-29": "Showa Day",
+      "2026-05-03": "Constitution Memorial Day",
+      "2026-05-04": "Greenery Day",
+      "2026-05-05": "Children's Day",
+      "2026-05-06": "Substitute Holiday",
+      "2026-07-20": "Marine Day",
+      "2026-08-11": "Mountain Day",
+      "2026-09-21": "Respect for the Aged Day",
+      "2026-09-22": "Citizens' Holiday",
+      "2026-09-23": "Autumnal Equinox Day",
+      "2026-10-12": "Sports Day",
+      "2026-11-03": "Culture Day",
+      "2026-11-23": "Labor Thanksgiving Day",
+      "2027-01-01": "New Year's Day",
+      "2027-01-11": "Coming of Age Day",
+      "2027-02-11": "National Foundation Day",
+      "2027-02-23": "Emperor's Birthday",
+      "2027-03-21": "Vernal Equinox Day",
+      "2027-03-22": "Substitute Holiday",
+      "2027-04-29": "Showa Day",
+      "2027-05-03": "Constitution Memorial Day",
+      "2027-05-04": "Greenery Day",
+      "2027-05-05": "Children's Day",
+      "2027-07-19": "Marine Day",
+      "2027-08-11": "Mountain Day",
+      "2027-09-20": "Respect for the Aged Day",
+      "2027-09-23": "Autumnal Equinox Day",
+      "2027-10-11": "Sports Day",
+      "2027-11-03": "Culture Day",
+      "2027-11-23": "Labor Thanksgiving Day"
+    };
+
+    // Données pré-chargées du Stage 2026
+    const SEED_2026 = "0309,1000,1730,30,360|0310,1100,1830,30,360|0311,0815,0030,0,180,4400,Takami shooting, taxi ride home|0312,1000,1830,30,407|0313,1200,1900,0,360|0316,1000,2030,45,407,0,Robot training|0317,1030,2030,45,454,0,Robot training|0318,1015,2045,90,454,0,Robot training|0319,1030,1915,45,454|0323,1000,1830,45,407|0324,1000,1900,45,454|0325,1000,1900,30,454|0326,1000,1900,45,454|0327,1000,2000,60,367|0330,1000,1930,30,454|0331,1000,1900,45,454|0401,1000,1930,30,407|0402,1000,1600,15,430|0403,0730,1800,0,360,0,DNP Shooting|0404,0615,1815,0,360,0,DNP Shooting|0405,0715,1745,0,360,0,DNP Shooting|0407,1000,1745,45,360|0408,1000,1815,30,360|0409,1000,1930,30,407|0410,1000,1800,45,360|0413,1000,1730,45,360|0414,1000,1900,45,360|0415,1000,1900,45,360|0416,1000,1900,45,400|0417,1000,2030,45,430|0420,1000,1945,45,360|0421,0900,1800,45,360|0422,1000,1830,45,360|0423,1000,1900,45,400|0424,1000,1900,45,360|0427,1000,1830,45,360|0428,1000,1830,45,360|0430,1000,1930,30,360|0501,0730,2230,0,480,0,IQOS shooting|0502,0700,2130,0,360,0,Pièces Uniques shooting|0505,0600,0300,0,447,0,Pride Fudosan angle check|0506,1200,0030,0,447,0,Pride Fudosan angle check|0507,0900,0045,0,400,0,Pride Fudosan shooting|0508,0930,1930,0,894,0,Pride Fudosan shooting|0511,1000,1715,45,454|0512,0900,1915,30,405|0513,0900,1730,45,436|0514,1000,1730,60,436|0515,1000,1830,45,454|0518,1030,1715,45,657|0519,0900,1700,30,360|0520,0500,1500,0,180,5000,Gucci shooting, morning taxi ride|0522,1000,1900,45,436|0525,1000,1745,45,454|0526,1000,1845,45,454|0527,1000,1830,45,454|0528,1000,1815,30,360|0529,1000,1845,45,454|0616,1000,2000,45,634|0617,1000,1915,30,454|0618,1000,1915,45,454|0619,1000,1900,45,454|0622,1030,1900,45,454|0623,1030,1900,45,615|0624,1000,1900,45,454|0625,1000,1945,45,454|0626,0900,1945,45,407|0629,0900,1900,45,360|0630,1015,1830,45,653|0701,0930,1900,30,454|0702,1000,2000,30,454|0703,1000,1815,45,477|0704,0600,1930,0,585,0,J Fantasy shooting|0706,1000,1830,45,454|0707,1000,1830,30,454|0708,1000,2100,90,454|0709,1000,1845,45,454|0710,1000,1830,30,1026|0713,0600,1400,0,454,0,RPBW shooting|0714,1000,1830,30,437|0715,1000,1845,30,454|0716,0945,1900,45,405|0717,1000,1900,30,454|0718,0700,0000,0,454,0,Variche shooting|0720,0745,2215,0,454,0,Korg shooting|0721,0745,2130,0,454,0,Korg shooting|0722,0600,0000,0,454,0,Korg shooting|0723,1000,1730,30,454|0727,0930,1900,90,874|0728,1000,1900,30,454|0729,1000,1945,30,454|0730,1000,2000,30,454|0731,0530,2030,0,454,0,Timtam shooting|0803,1000,1830,0,341,0,Fukui location scout|0804,0700,1730,0,0,0,Fukui location scout|0805,0800,1700,0,0,0,Fukui location scout|0806,0800,1700,0,341,0,Fukui location scout|0807,1000,1830,45,454|0810,1000,1900,60,454|0811,1000,1830,0,454|0812,1000,1945,30,454|0813,1000,1700,0,454,0,Novo shooting|0814,1000,1845,30,454,0,Novo shooting|0817,0530,1700,0,227,0,Kochi shooting|0818,0500,1730,0,0,0,Kochi shooting|0819,0600,1500,0,0,0,Kochi shooting|0820,0830,2130,0,227,0,Kochi shooting|0821,1000,1930,30,454|0822,0500,0030,0,227,14000,Monster Hunter shooting|0824,,,0,454|0825,1000,1830,30,454|0826,1000,1900,30,454|0827,1000,1900,30,454|0828,1100,1930,30,454|0831,0730,2345,0,454,0,Chivas shooting|0901,1000,1915,30,427|0902,1000,1845,30,454|0903,1000,1930,60,454|0904,0530,2000,0,227,0,Korg shooting";
+
+    const SEED_REIMBS = [
+      { id: "r1", date: "2026-03-26", amount: 9151, note: "Remboursement Mars" },
+      { id: "r2", date: "2026-05-11", amount: 12991, note: "Remboursement Mai" },
+      { id: "r3", date: "2026-07-01", amount: 16139, note: "Remboursement Juillet" },
+      { id: "r4", date: "2026-09-02", amount: 35028, note: "Remboursement Septembre" }
+    ];
+
+    const STORAGE_KEY = "worklog_state_v2";
+    const GIST_KEY = "worklog_gist_sync_v1";
+    const GIST_FILENAME = "worklog-data.json";
+    const BREAK_PRESETS = [0, 30, 45, 60, 90];
+    const DEFAULT_TRANS_PRESETS = [0, 227, 360, 407, 454];
+
+    let GH = { token: "", gistId: "", auto: false, lastSync: "" };
+    let ghDebounce = null;
+
+    let S = {
+      tab: "journee",
+      date: "2026-09-04",
+      listYM: "2026-09",
+      showAllDays: false,
+      weekMon: "2026-08-31",
+      recapYM: "2026-09",
+      quota: 10,
+      transPresets: [...DEFAULT_TRANS_PRESETS],
+      customHolidays: {},
+      entries: {},
+      reimbs: []
+    };
+
+    let offType = "pto";
+    let qoType = "pto";
+    let extraOpen = false;
+    let pendingFile = null;
+    let dropReceipt = false;
+    let pendingSpecFile = null;
+    let viewerUrl = null;
+
+    // ===========================================================
+    // INDEXEDDB POUR LES FACTURES (IMAGES & PDF)
+    // ===========================================================
+    function dbOpen() {
+      return new Promise((res, rej) => {
+        const req = indexedDB.open("worklog_receipts_db", 1);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains("files")) {
+            db.createObjectStore("files", { keyPath: "id" });
+          }
+        };
+        req.onsuccess = e => res(e.target.result);
+        req.onerror = e => rej(e.target.error);
+      });
+    }
+
+    async function dbPut(id, file) {
+      const db = await dbOpen();
+      return new Promise((res, rej) => {
+        const tx = db.transaction("files", "readwrite");
+        tx.objectStore("files").put({ id, name: file.name, type: file.type, blob: file });
+        tx.oncomplete = () => res();
+        tx.onerror = e => rej(e.target.error);
+      });
+    }
+
+    async function dbGet(id) {
+      if (!id) return null;
+      try {
+        const db = await dbOpen();
+        return await new Promise(res => {
+          const req = db.transaction("files", "readonly").objectStore("files").get(id);
+          req.onsuccess = () => res(req.result || null);
+          req.onerror = () => res(null);
+        });
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function dbDel(id) {
+      if (!id) return;
+      try {
+        const db = await dbOpen();
+        await new Promise(res => {
+          const tx = db.transaction("files", "readwrite");
+          tx.objectStore("files").delete(id);
+          tx.oncomplete = () => res();
+          tx.onerror = () => res();
+        });
+      } catch (_) {}
+    }
+
+    async function dbClear() {
+      try {
+        const db = await dbOpen();
+        await new Promise(res => {
+          const tx = db.transaction("files", "readwrite");
+          tx.objectStore("files").clear();
+          tx.oncomplete = () => res();
+          tx.onerror = () => res();
+        });
+      } catch (_) {}
+    }
+
+    // ===========================================================
+    // UTILITAIRES DATES & FORMATAGE
+    // ===========================================================
+    const pad = n => String(n).padStart(2, "0");
+    const parseD = s => {
+      const [y, m, d] = s.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    };
+    const toISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const todayISO = () => toISO(new Date());
+    const addDays = (s, n) => {
+      const d = parseD(s);
+      d.setDate(d.getDate() + n);
+      return toISO(d);
+    };
+    const addMonths = (ym, n) => {
+      const [y, m] = ym.split("-").map(Number);
+      const d = new Date(y, m - 1 + n, 1);
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+    };
+    const mondayOf = s => {
+      const d = parseD(s);
+      const w = d.getDay();
+      d.setDate(d.getDate() + (w === 0 ? -6 : 1 - w));
+      return toISO(d);
+    };
+    const fmtHM = m => `${Math.floor(m / 60)}h${pad(Math.round(m % 60))}`;
+    const fmtHShort = m => (m % 60 === 0 ? `${m / 60}h` : fmtHM(m));
+    const fmtYen = n => `${Math.round(n || 0).toLocaleString("fr-FR")} ¥`;
+    const esc = s => String(s || "").replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+
+    function getHolidayName(dateStr) {
+      if (S.customHolidays && S.customHolidays[dateStr]) return S.customHolidays[dateStr];
+      return OFFICIAL_HOLIDAYS[dateStr] || null;
+    }
+
+    function dayInfo(dateStr) {
+      const dow = parseD(dateStr).getDay(); // 0 = Dimanche, 6 = Samedi
+      const hol = getHolidayName(dateStr);
+      const isSun = dow === 0;
+      const isSat = dow === 6;
+      const isSunHol = isSun || Boolean(hol);
+      const isOpenWeekday = dow >= 1 && dow <= 5 && !hol;
+      return { dow, hol, isSun, isSat, isSunHol, isOpenWeekday };
+    }
+
+    function calcMins(start, end, brk = 0) {
+      if (!start || !end) return { mins: 0, night: false };
+      const [sh, sm] = start.split(":").map(Number);
+      const [eh, em] = end.split(":").map(Number);
+      let s = sh * 60 + sm;
+      let e = eh * 60 + em;
+      let night = false;
+      if (e <= s) {
+        e += 1440;
+        night = true;
+      }
+      return { mins: Math.max(0, e - s - (Number(brk) || 0)), night };
+    }
+
+    const entryMins = e => (!e || e.off) ? 0 : calcMins(e.start, e.end, e.brk).mins;
+
+    // ===========================================================
+    // PARSING DU SEED 2026 & STOCKAGE LOCAL
+    // ===========================================================
+    function buildSeedEntries() {
+      const out = {};
+      const hhmm = s => (s && s.length === 4) ? `${s.slice(0, 2)}:${s.slice(2)}` : "";
+      SEED_2026.split("|").forEach(row => {
+        if (!row) return;
+        const parts = row.split(",");
+        const mmdd = parts[0];
+        const st = parts[1] || "";
+        const en = parts[2] || "";
+        const br = Number(parts[3]) || 0;
+        const tr = Number(parts[4]) || 0;
+        const sp = Number(parts[5]) || 0;
+        const note = parts.slice(6).join(",").trim();
+        const iso = `2026-${mmdd.slice(0, 2)}-${mmdd.slice(2)}`;
+        out[iso] = {
+          start: hhmm(st),
+          end: hhmm(en),
+          brk: br,
+          trans: tr,
+          spec: sp,
+          note,
+          off: null,
+          rcp: null
+        };
+      });
+      return out;
+    }
+
+    function loadState() {
+      let loaded = false;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object" && parsed.entries) {
+            S = {
+              ...S,
+              ...parsed,
+              transPresets: Array.isArray(parsed.transPresets) && parsed.transPresets.length === 5
+                ? parsed.transPresets
+                : [...DEFAULT_TRANS_PRESETS],
+              customHolidays: parsed.customHolidays || {}
+            };
+            loaded = true;
+          }
+        }
+      } catch (_) {}
+
+      if (!loaded) {
+        S.entries = buildSeedEntries();
+        S.reimbs = JSON.parse(JSON.stringify(SEED_REIMBS));
+        S.date = "2026-09-04";
+        S.listYM = "2026-09";
+        S.weekMon = mondayOf("2026-09-04");
+        S.recapYM = "2026-09";
+        S.quota = 10;
+        saveState(false);
+      }
+    }
+
+    function saveState(triggerSync = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
+      } catch (_) {}
+      if (triggerSync) scheduleGhPush();
+    }
+
+    // ===========================================================
+    // SYNCHRONISATION CLOUD VIA GITHUB GIST SECRET (COMME MON-BUDGET)
+    // ===========================================================
+    function loadGhConfig() {
+      try {
+        const raw = localStorage.getItem(GIST_KEY);
+        if (raw) GH = { ...GH, ...JSON.parse(raw) };
+      } catch (_) {}
+      document.getElementById("ghToken").value = GH.token || "";
+      document.getElementById("ghGistId").value = GH.gistId || "";
+      document.getElementById("ghAuto").checked = Boolean(GH.auto);
+      updateGhStatusUI();
+    }
+
+    function saveGhConfig() {
+      GH.token = document.getElementById("ghToken").value.trim();
+      GH.gistId = document.getElementById("ghGistId").value.trim();
+      GH.auto = document.getElementById("ghAuto").checked;
+      try {
+        localStorage.setItem(GIST_KEY, JSON.stringify(GH));
+      } catch (_) {}
+      updateGhStatusUI();
+    }
+
+    function toggleGhToken() {
+      const inp = document.getElementById("ghToken");
+      inp.type = inp.type === "password" ? "text" : "password";
+    }
+
+    function updateGhStatusUI(customMsg = "", state = "") {
+      const statusEl = document.getElementById("ghStatus");
+      const badgeEl = document.getElementById("ghBadge");
+      const hasToken = Boolean(GH.token);
+
+      if (customMsg) {
+        statusEl.textContent = customMsg;
+      } else if (!hasToken) {
+        statusEl.textContent = "Entre ta clé GitHub ghp_... pour activer le Gist Secret";
+      } else if (GH.lastSync) {
+        statusEl.textContent = `Dernière synchro : ${GH.lastSync}${GH.gistId ? " • Gist lié" : ""}`;
+      } else {
+        statusEl.textContent = GH.gistId ? `Gist Secret prêt (${GH.gistId.slice(0, 8)}…)` : "Clé enregistrée • Gist détecté au 1er Push/Pull";
+      }
+
+      if (state === "working") {
+        badgeEl.textContent = "Synchro...";
+        badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700";
+      } else if (state === "error") {
+        badgeEl.textContent = "Erreur";
+        badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700";
+      } else if (hasToken && GH.auto) {
+        badgeEl.textContent = "Auto ON";
+        badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700";
+      } else if (hasToken) {
+        badgeEl.textContent = "Prêt";
+        badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-200/80 text-neutral-700";
+      } else {
+        badgeEl.textContent = "Hors-ligne";
+        badgeEl.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-500";
+      }
+    }
+
+    function scheduleGhPush() {
+      if (!GH.auto || !GH.token) return;
+      clearTimeout(ghDebounce);
+      ghDebounce = setTimeout(() => ghPush(true), 1500);
+    }
+
+    function blobToDataUrl(blob) {
+      return new Promise(res => {
+        const reader = new FileReader();
+        reader.onload = () => res(reader.result);
+        reader.onerror = () => res(null);
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function dataUrlToBlob(dataUrl) {
+      const resp = await fetch(dataUrl);
+      return await resp.blob();
+    }
+
+    async function serializeReceipts() {
+      const out = {};
+      for (const d of Object.keys(S.entries)) {
+        const rcp = S.entries[d] && S.entries[d].rcp;
+        if (rcp && rcp.id) {
+          const rec = await dbGet(rcp.id);
+          if (rec && rec.blob) {
+            const dataUrl = await blobToDataUrl(rec.blob);
+            if (dataUrl) {
+              out[rcp.id] = { id: rcp.id, name: rec.name, type: rec.type, dataUrl };
+            }
+          }
+        }
+      }
+      return out;
+    }
+
+    async function restoreReceipts(map) {
+      if (!map || typeof map !== "object") return;
+      await dbClear();
+      for (const id of Object.keys(map)) {
+        const item = map[id];
+        if (item && item.dataUrl) {
+          const blob = await dataUrlToBlob(item.dataUrl);
+          const file = new File([blob], item.name || "facture", { type: item.type || blob.type });
+          await dbPut(id, file);
+        }
+      }
+    }
+
+    // Recherche automatique d'un Gist Secret contenant "worklog-data.json"
+    async function findExistingWorklogGist() {
+      const res = await fetch("https://api.github.com/gists?per_page=100", {
+        headers: {
+          "Authorization": `Bearer ${GH.token}`,
+          "Accept": "application/vnd.github+json"
+        }
+      });
+      if (!res.ok) throw new Error(`GitHub (${res.status}) — vérifie ta clé ghp_`);
+      const list = await res.json();
+      if (!Array.isArray(list)) return null;
+      const found = list.find(g => g && g.files && g.files[GIST_FILENAME]);
+      return found ? found.id : null;
+    }
+
+    async function ghPush(silent = false) {
+      saveGhConfig();
+      if (!GH.token) {
+        if (!silent) toast("Renseigne d'abord ta clé GitHub ghp_...");
+        return;
+      }
+      updateGhStatusUI("Sauvegarde vers Gist Secret...", "working");
+      try {
+        let gistId = GH.gistId;
+        if (!gistId) {
+          gistId = await findExistingWorklogGist();
+        }
+
+        const receipts = await serializeReceipts();
+        const payload = {
+          app: "worklog",
+          version: 2,
+          updatedAt: new Date().toISOString(),
+          state: S,
+          receipts
+        };
+        const contentStr = JSON.stringify(payload);
+
+        let res;
+        if (!gistId) {
+          // Création automatique d'un nouveau Gist Secret dédié à worklog
+          res = await fetch("https://api.github.com/gists", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${GH.token}`,
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              description: "worklog - Sauvegarde privée",
+              public: false,
+              files: {
+                [GIST_FILENAME]: { content: contentStr }
+              }
+            })
+          });
+        } else {
+          // Mise à jour du Gist Secret existant
+          res = await fetch(`https://api.github.com/gists/${gistId}`, {
+            method: "PATCH",
+            headers: {
+              "Authorization": `Bearer ${GH.token}`,
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              description: "worklog - Sauvegarde privée",
+              files: {
+                [GIST_FILENAME]: { content: contentStr }
+              }
+            })
+          });
+        }
+
+        if (!res.ok) throw new Error(`Échec Push Gist (${res.status})`);
+        const data = await res.json();
+        GH.gistId = data.id;
+        GH.lastSync = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        document.getElementById("ghGistId").value = GH.gistId;
+        localStorage.setItem(GIST_KEY, JSON.stringify(GH));
+        updateGhStatusUI();
+        if (!silent) toast("Sauvegardé sur Gist Secret ✓");
+      } catch (err) {
+        updateGhStatusUI(err.message || "Erreur Push Gist", "error");
+        if (!silent) toast(err.message || "Erreur GitHub");
+      }
+    }
+
+    async function ghPull(silent = false) {
+      saveGhConfig();
+      if (!GH.token) {
+        if (!silent) toast("Renseigne d'abord ta clé GitHub ghp_...");
+        return;
+      }
+      updateGhStatusUI("Récupération depuis Gist Secret...", "working");
+      try {
+        let gistId = GH.gistId;
+        if (!gistId) {
+          gistId = await findExistingWorklogGist();
+          if (!gistId) {
+            updateGhStatusUI("Aucun Gist worklog trouvé (fais un 1er Push)");
+            if (!silent) toast("Aucun Gist worklog trouvé : fais d'abord Push");
+            return;
+          }
+          GH.gistId = gistId;
+          document.getElementById("ghGistId").value = gistId;
+        }
+
+        const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+          cache: "no-store",
+          headers: {
+            "Authorization": `Bearer ${GH.token}`,
+            "Accept": "application/vnd.github+json"
+          }
+        });
+        if (!res.ok) throw new Error(`Gist introuvable (${res.status})`);
+        const gist = await res.json();
+        const file = gist.files && gist.files[GIST_FILENAME];
+        if (!file) throw new Error(`Fichier ${GIST_FILENAME} absent de ce Gist`);
+
+        let rawJson = file.content || "";
+        if (file.truncated && file.raw_url) {
+          const rawResp = await fetch(file.raw_url, { cache: "no-store" });
+          if (!rawResp.ok) throw new Error("Impossible de télécharger le Gist complet");
+          rawJson = await rawResp.text();
+        }
+
+        const parsed = JSON.parse(rawJson);
+        const incomingState = parsed.state && parsed.state.entries ? parsed.state : parsed;
+        if (!incomingState || !incomingState.entries) throw new Error("Données Gist invalides");
+
+        if (parsed.receipts) await restoreReceipts(parsed.receipts);
+
+        const currentTab = S.tab;
+        S = {
+          ...S,
+          ...incomingState,
+          tab: currentTab,
+          transPresets: Array.isArray(incomingState.transPresets) && incomingState.transPresets.length === 5
+            ? incomingState.transPresets
+            : [...DEFAULT_TRANS_PRESETS],
+          customHolidays: incomingState.customHolidays || {}
+        };
+        saveState(false);
+
+        GH.lastSync = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        localStorage.setItem(GIST_KEY, JSON.stringify(GH));
+        updateGhStatusUI();
+        loadForm();
+        renderAll();
+        if (!silent) toast("Données synchronisées ✓");
+      } catch (err) {
+        updateGhStatusUI(err.message || "Erreur Pull Gist", "error");
+        if (!silent) toast(err.message || "Erreur Pull GitHub");
+      }
+    }
+
+    // ===========================================================
+    // TOAST & MODALES
+    // ===========================================================
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("opacity-0", "-translate-y-2");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add("opacity-0", "-translate-y-2"), 1900);
+    }
+
+    const openModal = id => document.getElementById(id).classList.remove("hidden");
+    const closeModal = id => document.getElementById(id).classList.add("hidden");
+
+    // ===========================================================
+    // CALCULS GLOBAUX (CONGÉS, DÉPENSES, RÉCUP)
+    // ===========================================================
+    function globalStats() {
+      let trans = 0, spec = 0, ptoUsed = 0, compUsed = 0;
+      const workedSH = [], daysOff = [], specials = [], monthTrans = {};
+
+      Object.keys(S.entries).sort().forEach(d => {
+        const e = S.entries[d];
+        if (!e) return;
+        const info = dayInfo(d);
+        const mins = entryMins(e);
+        const ym = d.slice(0, 7);
+
+        trans += Number(e.trans) || 0;
+        spec += Number(e.spec) || 0;
+
+        if ((Number(e.trans) || 0) > 0) {
+          monthTrans[ym] = monthTrans[ym] || { amt: 0, days: 0 };
+          monthTrans[ym].amt += Number(e.trans);
+          monthTrans[ym].days++;
+        }
+
+        if ((Number(e.spec) || 0) > 0 || e.rcp) {
+          specials.push({
+            date: d,
+            amt: Number(e.spec) || 0,
+            note: e.note || "Dépense spéciale",
+            rcp: e.rcp
+          });
+        }
+
+        // Dimanche ou Jour férié travaillé (> 0 min) => +1j à rattraper, nom en anglais
+        if (info.isSunHol && mins > 0) {
+          workedSH.push({
+            date: d,
+            mins,
+            label: info.hol ? info.hol : "Sunday",
+            note: e.note
+          });
+        }
+
+        if (info.isOpenWeekday && e.off) {
+          if (e.off === "pto") ptoUsed++;
+          else compUsed++;
+          daysOff.push({ date: d, off: e.off, note: e.note });
+        }
+      });
+
+      const reimb = S.reimbs.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+      return {
+        trans,
+        spec,
+        reimb,
+        balance: trans + spec - reimb,
+        compEarned: workedSH.length,
+        compUsed,
+        compAvail: workedSH.length - compUsed,
+        ptoUsed,
+        ptoAvail: S.quota - ptoUsed,
+        workedSH: workedSH.reverse(),
+        daysOff: daysOff.reverse(),
+        specials: specials.reverse(),
+        monthTrans
+      };
+    }
+
+    // ===========================================================
+    // NAVIGATION ENTRE LES 5 ONGLETS
+    // ===========================================================
+    function goTab(tabId, persist = true) {
+      S.tab = tabId;
+      ["conges", "depenses", "journee", "recap", "reglages"].forEach(id => {
+        document.getElementById("tab-" + id).classList.toggle("hidden", id !== tabId);
+      });
+      document.querySelectorAll(".navbtn").forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.className = `navbtn flex items-center justify-center w-11 h-10 rounded-full transition ${
+          active ? "bg-neutral-900 text-white shadow-sm" : "text-neutral-500 hover:text-neutral-900"
+        }`;
+      });
+      renderAll();
+      if (persist) saveState(false);
+    }
+
+    // ===========================================================
+    // ONGLET 3 : JOURNÉE (FORMULAIRE & LISTE MENSUELLE)
+    // ===========================================================
+    function setDate(d, syncMonth = true) {
+      if (!d) return;
+      S.date = d;
+      if (syncMonth) {
+        S.listYM = d.slice(0, 7);
+        S.weekMon = mondayOf(d);
+        S.recapYM = d.slice(0, 7);
+      }
+      pendingFile = null;
+      dropReceipt = false;
+      document.getElementById("inpFile").value = "";
+      loadForm();
+      renderMonthList();
+      saveState(false);
+    }
+
+    const shiftDate = n => setDate(addDays(S.date, n), true);
+    const shiftListMonth = n => {
+      S.listYM = addMonths(S.listYM, n);
+      renderMonthList();
+      saveState(false);
+    };
+
+    function toggleShowAllDays() {
+      S.showAllDays = !S.showAllDays;
+      renderMonthList();
+      saveState(false);
+    }
+
+    function loadForm() {
+      const d = S.date;
+      const e = S.entries[d] || null;
+      const info = dayInfo(d);
+
+      document.getElementById("inpDate").value = d;
+      document.getElementById("lblDate").textContent = parseD(d).toLocaleDateString("fr-FR", {
+        weekday: "long", day: "numeric", month: "short", year: "numeric"
+      });
+
+      const badge = document.getElementById("lblBadge");
+      if (info.hol) {
+        badge.innerHTML = `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">🇯🇵 ${esc(info.hol)} • Heures séparées (+1j récup)</span>`;
+      } else if (info.isSun) {
+        badge.innerHTML = `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Sunday • Heures séparées (+1j récup)</span>`;
+      } else if (info.isSat) {
+        badge.innerHTML = `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">Samedi • Compte dans la cible 40h</span>`;
+      } else {
+        badge.innerHTML = "";
+      }
+
+      const boxOff = document.getElementById("boxDayOff");
+      const chk = document.getElementById("chkOff");
+      if (info.isOpenWeekday) {
+        boxOff.classList.remove("hidden");
+        chk.checked = Boolean(e && e.off);
+        offType = (e && e.off) || "pto";
+      } else {
+        boxOff.classList.add("hidden");
+        chk.checked = false;
+      }
+
+      document.getElementById("inpStart").value = e ? e.start || "" : "";
+      document.getElementById("inpEnd").value = e ? e.end || "" : "";
+      document.getElementById("inpBreak").value = e ? e.brk || 0 : 0;
+      document.getElementById("inpTrans").value = e ? e.trans || 0 : 0;
+      document.getElementById("inpSpec").value = e ? e.spec || 0 : 0;
+      document.getElementById("inpNote").value = e ? e.note || "" : "";
+
+      extraOpen = Boolean(e && ((Number(e.spec) || 0) > 0 || e.note || e.rcp));
+      document.getElementById("btnDelDay").className = e
+        ? "inline-flex w-10 h-10 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 items-center justify-center hover:bg-rose-100 shrink-0"
+        : "hidden";
+
+      syncFormUI();
+      renderReceiptBar(e ? e.rcp : null, false);
+    }
+
+    function setOffType(t) {
+      offType = t;
+      syncFormUI();
+    }
+
+    function clearHours() {
+      document.getElementById("inpStart").value = "";
+      document.getElementById("inpEnd").value = "";
+      document.getElementById("inpBreak").value = 0;
+      syncPills();
+      updateLiveDur();
+    }
+
+    function toggleExtra() {
+      extraOpen = !extraOpen;
+      syncExtraUI();
+    }
+
+    function syncExtraUI() {
+      document.getElementById("boxExtra").classList.toggle("hidden", !extraOpen);
+      document.getElementById("lblExtraToggle").textContent = (extraOpen ? "− " : "+ ") + "Dépense spéciale, note ou facture";
+      const sp = Number(document.getElementById("inpSpec").value) || 0;
+      const nt = document.getElementById("inpNote").value.trim();
+      document.getElementById("lblExtraHint").textContent = (!extraOpen && (sp > 0 || nt))
+        ? `${sp > 0 ? fmtYen(sp) : ""}${sp > 0 && nt ? " • " : ""}${nt ? nt.slice(0, 16) : ""}`
+        : "";
+    }
+
+    function syncFormUI() {
+      const isOff = document.getElementById("chkOff").checked;
+      document.getElementById("segOff").classList.toggle("hidden", !isOff);
+      document.getElementById("boxHours").classList.toggle("opacity-40", isOff);
+      document.getElementById("boxHours").classList.toggle("pointer-events-none", isOff);
+      document.getElementById("btnOffPto").className = `px-2.5 py-1 rounded-[10px] transition ${
+        offType === "pto" ? "bg-white shadow-sm text-neutral-900" : "text-neutral-500"
+      }`;
+      document.getElementById("btnOffComp").className = `px-2.5 py-1 rounded-[10px] transition ${
+        offType === "comp" ? "bg-white shadow-sm text-neutral-900" : "text-neutral-500"
+      }`;
+      syncPills();
+      updateLiveDur();
+      syncExtraUI();
+    }
+
+    function syncPills() {
+      const curB = Number(document.getElementById("inpBreak").value) || 0;
+      document.getElementById("pillsBreak").innerHTML = BREAK_PRESETS.map(v =>
+        `<button type="button" onclick="document.getElementById('inpBreak').value=${v};syncPills();updateLiveDur()" class="py-1.5 rounded-xl text-xs font-semibold border transition ${
+          curB === v ? "bg-neutral-900 text-white border-neutral-900" : "bg-neutral-50 text-neutral-600 border-neutral-200/70"
+        }">${v}m</button>`
+      ).join("");
+
+      const curT = Number(document.getElementById("inpTrans").value) || 0;
+      const presets = S.transPresets || DEFAULT_TRANS_PRESETS;
+      document.getElementById("pillsTrans").innerHTML = presets.map(v =>
+        `<button type="button" onclick="document.getElementById('inpTrans').value=${v};syncPills()" class="py-1.5 rounded-xl text-xs font-semibold border transition ${
+          curT === v ? "bg-neutral-900 text-white border-neutral-900" : "bg-neutral-50 text-neutral-600 border-neutral-200/70"
+        }">${v} ¥</button>`
+      ).join("");
+    }
+
+    function updateLiveDur() {
+      const isOff = document.getElementById("chkOff").checked;
+      const pill = document.getElementById("pillDur");
+      const nightEl = document.getElementById("pillNight");
+      if (isOff) {
+        pill.textContent = offType === "pto" ? "Congé payé" : "Récup";
+        pill.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white";
+        nightEl.classList.add("hidden");
+        return;
+      }
+      const { mins, night } = calcMins(
+        document.getElementById("inpStart").value,
+        document.getElementById("inpEnd").value,
+        document.getElementById("inpBreak").value
+      );
+      pill.textContent = fmtHM(mins);
+      pill.className = `text-xs font-bold px-2.5 py-0.5 rounded-full ${
+        mins > 0 ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-500"
+      }`;
+      nightEl.classList.toggle("hidden", !night);
+    }
+
+    function pickFormFile(ev) {
+      const f = ev.target.files[0];
+      if (!f) return;
+      pendingFile = f;
+      dropReceipt = false;
+      renderReceiptBar({ name: f.name }, true);
+    }
+
+    function clearPendingReceipt() {
+      pendingFile = null;
+      dropReceipt = true;
+      document.getElementById("inpFile").value = "";
+      renderReceiptBar(null, false);
+    }
+
+    function renderReceiptBar(rcp, isPending) {
+      const lbl = document.getElementById("lblReceipt");
+      lbl.textContent = rcp ? `${rcp.name}${isPending ? " (prêt)" : ""}` : "Aucune facture";
+      lbl.className = `text-xs truncate ${rcp ? "font-semibold text-emerald-700" : "text-neutral-500"}`;
+      document.getElementById("btnViewRcp").classList.toggle("hidden", !rcp || isPending);
+      document.getElementById("btnDelRcp").classList.toggle("hidden", !rcp);
+    }
+
+    async function saveDay(ev) {
+      ev.preventDefault();
+      const d = S.date;
+      const info = dayInfo(d);
+      const prev = S.entries[d] || null;
+      const isOff = info.isOpenWeekday && document.getElementById("chkOff").checked;
+
+      const start = isOff ? "" : document.getElementById("inpStart").value;
+      const end = isOff ? "" : document.getElementById("inpEnd").value;
+      const brk = isOff ? 0 : (Number(document.getElementById("inpBreak").value) || 0);
+      const trans = Number(document.getElementById("inpTrans").value) || 0;
+      const spec = Number(document.getElementById("inpSpec").value) || 0;
+      const note = document.getElementById("inpNote").value.trim();
+
+      let rcp = prev ? prev.rcp : null;
+      if (dropReceipt && rcp) {
+        await dbDel(rcp.id);
+        rcp = null;
+      }
+      if (pendingFile) {
+        if (rcp) await dbDel(rcp.id);
+        const id = "rcp_" + d + "_" + Date.now();
+        await dbPut(id, pendingFile);
+        rcp = { id, name: pendingFile.name, type: pendingFile.type };
+        pendingFile = null;
+      }
+
+      if (!isOff && !start && !end && trans === 0 && spec === 0 && !note && !rcp) {
+        delete S.entries[d];
+      } else {
+        S.entries[d] = { start, end, brk, trans, spec, note, off: isOff ? offType : null, rcp };
+      }
+
+      S.weekMon = mondayOf(d);
+      S.recapYM = d.slice(0, 7);
+      saveState(true);
+      loadForm();
+      renderAll();
+      toast("Journée enregistrée");
+    }
+
+    async function deleteDay() {
+      const prev = S.entries[S.date];
+      if (prev && prev.rcp) await dbDel(prev.rcp.id);
+      delete S.entries[S.date];
+      saveState(true);
+      loadForm();
+      renderAll();
+      toast("Journée effacée");
+    }
+
+    function renderMonthList() {
+      const [y, m] = S.listYM.split("-").map(Number);
+      document.getElementById("lblListMonth").textContent = new Date(y, m - 1, 1).toLocaleDateString("fr-FR", {
+        month: "long", year: "numeric"
+      });
+
+      const toggleBtn = document.getElementById("btnToggleAllDays");
+      toggleBtn.textContent = S.showAllDays ? "Saisies seules" : "Tous les jours";
+      toggleBtn.className = `px-2 py-0.5 rounded-lg text-[11px] font-semibold transition ${
+        S.showAllDays ? "bg-neutral-900 text-white" : "bg-neutral-200/70 text-neutral-600 hover:bg-neutral-200"
+      }`;
+
+      const recordedKeys = Object.keys(S.entries).filter(k => k.startsWith(S.listYM));
+      document.getElementById("lblListCount").textContent = `${recordedKeys.length} j`;
+
+      let datesToShow = [];
+      if (S.showAllDays) {
+        const nb = new Date(y, m, 0).getDate();
+        for (let dd = nb; dd >= 1; dd--) {
+          datesToShow.push(`${S.listYM}-${pad(dd)}`);
+        }
+      } else {
+        datesToShow = recordedKeys.sort().reverse();
+      }
+
+      const box = document.getElementById("listMonthEntries");
+      if (!datesToShow.length) {
+        box.innerHTML = `<div class="p-5 text-center text-xs text-neutral-400">Aucune journée saisie sur ce mois.</div>`;
+        return;
+      }
+
+      box.innerHTML = datesToShow.map(d => {
+        const e = S.entries[d] || null;
+        const info = dayInfo(d);
+        const dtLbl = parseD(d).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+
+        if (!e) {
+          return `<button type="button" onclick="setDate('${d}',false)" class="w-full px-4 py-2.5 flex items-center justify-between text-left hover:bg-neutral-50 opacity-60">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-medium capitalize ${info.isSunHol ? "text-amber-700" : info.isSat ? "text-sky-700" : "text-neutral-500"}">${dtLbl}</span>
+              ${info.hol ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700">${esc(info.hol)}</span>` : ""}
+            </div>
+            <span class="text-xs text-neutral-300">—</span>
+          </button>`;
+        }
+
+        const mins = entryMins(e);
+        const { night } = calcMins(e.start, e.end, e.brk);
+        const yen = (Number(e.trans) || 0) + (Number(e.spec) || 0);
+        let tag = "";
+        if (e.off) {
+          tag = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
+            e.off === "pto" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
+          }">${e.off === "pto" ? "Congé payé" : "Récup"}</span>`;
+        } else if (info.isSunHol && mins > 0) {
+          tag = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800">${info.hol ? esc(info.hol) + " • " : ""}+1j récup</span>`;
+        } else if (info.isSat) {
+          tag = `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-800">Sam.</span>`;
+        }
+
+        const sub = [
+          e.start && e.end ? `${e.start}→${e.end}${night ? "+1j" : ""}` : "",
+          e.note ? esc(e.note) : ""
+        ].filter(Boolean).join(" • ");
+
+        return `<button type="button" onclick="setDate('${d}',false)" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left transition ${
+          d === S.date ? "bg-neutral-900/[0.04]" : "hover:bg-neutral-50"
+        }">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-sm font-semibold capitalize ${info.isSunHol ? "text-amber-700" : info.isSat ? "text-sky-700" : ""}">${dtLbl}</span>
+              ${tag}
+              ${e.rcp ? `<span class="text-[10px] font-bold text-indigo-600" title="Facture jointe">📎</span>` : ""}
+            </div>
+            ${sub ? `<div class="text-xs text-neutral-400 truncate">${sub}</div>` : ""}
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-sm font-bold ${e.off ? "text-emerald-700" : info.isSunHol ? "text-amber-700" : ""}">${
+              e.off ? "-8h cible" : fmtHM(mins)
+            }</div>
+            ${yen > 0 ? `<div class="text-[11px] text-neutral-400">${fmtYen(yen)}</div>` : ""}
+          </div>
+        </button>`;
+      }).join("");
+    }
+
+    // ===========================================================
+    // ONGLET 4 : RÉCAP (SEMAINE, MOIS & MOYENNE D'HEURES SUP / MOIS)
+    // ===========================================================
+    const shiftWeek = n => {
+      S.weekMon = addDays(S.weekMon, n * 7);
+      renderRecap();
+      saveState(false);
+    };
+    const shiftRecapMonth = n => {
+      S.recapYM = addMonths(S.recapYM, n);
+      renderRecap();
+      saveState(false);
+    };
+
+    function renderRecap() {
+      // --- 1. Carte Semaine ---
+      let wkReg = 0;
+      let wkSunHolDays = 0;
+      let wkOff = 0;
+      const days = [];
+      const lbls = ["L", "M", "M", "J", "V", "S", "D"];
+
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(S.weekMon, i);
+        const info = dayInfo(d);
+        const e = S.entries[d] || null;
+        const m = entryMins(e);
+        if (info.isOpenWeekday && e && e.off) wkOff++;
+        if (info.isSunHol) {
+          if (m > 0) wkSunHolDays++;
+        } else {
+          wkReg += m;
+        }
+        days.push({ d, lbl: lbls[i], num: Number(d.slice(8)), m, info, off: e ? e.off : null });
+      }
+
+      const wkTgt = Math.max(0, (40 - wkOff * 8) * 60);
+      const wkOt = Math.max(0, wkReg - wkTgt);
+      const d1 = parseD(S.weekMon);
+      const d2 = parseD(addDays(S.weekMon, 6));
+
+      document.getElementById("wkTitle").textContent = `${d1.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} – ${d2.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}`;
+      document.getElementById("wkHours").textContent = fmtHM(wkReg);
+      document.getElementById("wkTarget").textContent = ` / ${fmtHShort(wkTgt)}`;
+
+      const wkOtEl = document.getElementById("wkOt");
+      wkOtEl.textContent = wkOt > 0 ? `+${fmtHM(wkOt)} sup` : "0h sup";
+      wkOtEl.className = `text-xs font-bold px-2.5 py-1 rounded-full ${
+        wkOt > 0 ? "bg-indigo-50 text-indigo-700" : "bg-neutral-100 text-neutral-500"
+      }`;
+
+      const scW = Math.max(wkTgt, wkReg, 60);
+      document.getElementById("wkBar").style.width = `${(Math.min(wkReg, wkTgt) / scW) * 100}%`;
+      document.getElementById("wkBarOt").style.width = `${(wkOt / scW) * 100}%`;
+      document.getElementById("wkSub").textContent = wkOff
+        ? `Cible 40h − ${wkOff}j off (${wkOff * 8}h)`
+        : "Heures Lun–Sam hors fériés (samedi inclus dans les 40h)";
+
+      // Affichage du NOMBRE DE JOURS travaillés les dimanches & fériés (pas les heures)
+      document.getElementById("wkSunDays").textContent = `${wkSunHolDays} j`;
+      document.getElementById("wkSunComp").textContent = wkSunHolDays > 0 ? `+${wkSunHolDays} j récup` : "0 j récup";
+
+      const maxD = Math.max(540, ...days.map(x => x.m));
+      document.getElementById("wkChart").innerHTML = days.map(x => {
+        const pct = x.off ? 40 : (x.m > 0 ? Math.max(10, Math.round((x.m / maxD) * 100)) : 4);
+        const col = x.off
+          ? "bg-emerald-400"
+          : x.m > 0
+            ? (x.info.isSunHol ? "bg-amber-500" : x.info.isSat ? "bg-sky-500" : "bg-neutral-900")
+            : "bg-neutral-200";
+        return `<button type="button" onclick="setDate('${x.d}');goTab('journee')" class="flex flex-col items-center justify-end h-full">
+          <span class="text-[10px] font-semibold text-neutral-500 mb-1 h-3.5">${x.off ? "Off" : x.m > 0 ? fmtHShort(x.m) : ""}</span>
+          <div class="w-full max-w-[26px] h-16 bg-neutral-100 rounded-lg flex items-end p-0.5"><div class="w-full rounded-md ${col}" style="height:${pct}%"></div></div>
+          <span class="text-[11px] font-bold mt-1 ${x.info.isSunHol ? "text-amber-600" : x.info.isSat ? "text-sky-600" : ""}">${x.lbl}</span>
+          <span class="text-[10px] text-neutral-400">${x.num}</span>
+        </button>`;
+      }).join("");
+
+      // --- 2. Carte Mois ---
+      const [y, m] = S.recapYM.split("-").map(Number);
+      const nbDays = new Date(y, m, 0).getDate();
+      let openWd = 0, moOff = 0, moReg = 0, moSunHolDays = 0, moWorkedDays = 0;
+      const weekBuckets = {};
+
+      for (let day = 1; day <= nbDays; day++) {
+        const d = `${S.recapYM}-${pad(day)}`;
+        const info = dayInfo(d);
+        const e = S.entries[d] || null;
+        const mins = entryMins(e);
+        if (info.isOpenWeekday) {
+          openWd++;
+          if (e && e.off) moOff++;
+        }
+        const mon = mondayOf(d);
+        if (!weekBuckets[mon]) weekBuckets[mon] = 0;
+        if (mins > 0) {
+          if (info.isSunHol) {
+            moSunHolDays++;
+          } else {
+            moReg += mins;
+            moWorkedDays++;
+            weekBuckets[mon] += mins;
+          }
+        }
+      }
+
+      const moTgt = Math.max(0, (openWd - moOff) * 480);
+      const moOt = Math.max(0, moReg - moTgt);
+
+      document.getElementById("moTitle").textContent = new Date(y, m - 1, 1).toLocaleDateString("fr-FR", {
+        month: "long", year: "numeric"
+      });
+      document.getElementById("moHours").textContent = fmtHM(moReg);
+      document.getElementById("moTarget").textContent = ` / ${fmtHShort(moTgt)}`;
+
+      const moOtEl = document.getElementById("moOt");
+      moOtEl.textContent = moOt > 0 ? `+${fmtHM(moOt)} sup` : "0h sup";
+      moOtEl.className = `text-xs font-bold px-2.5 py-1 rounded-full ${
+        moOt > 0 ? "bg-indigo-50 text-indigo-700" : "bg-neutral-100 text-neutral-500"
+      }`;
+
+      const scM = Math.max(moTgt, moReg, 60);
+      document.getElementById("moBar").style.width = `${(Math.min(moReg, moTgt) / scM) * 100}%`;
+      document.getElementById("moBarOt").style.width = `${(moOt / scM) * 100}%`;
+      document.getElementById("moSub").textContent = `${openWd}j ouvrés × 8h${moOff ? ` − ${moOff}j off (${moOff * 8}h)` : ""} = ${fmtHShort(moTgt)}`;
+      document.getElementById("moDays").textContent = `${moWorkedDays} j`;
+      // Affichage du NOMBRE DE JOURS travaillés les dimanches & fériés
+      document.getElementById("moSunDays").textContent = `${moSunHolDays} j`;
+
+      const wKeys = Object.keys(weekBuckets).sort();
+      const maxW = Math.max(2400, ...wKeys.map(k => weekBuckets[k]));
+      document.getElementById("moWeeksChart").innerHTML = wKeys.map((k, idx) => {
+        const val = weekBuckets[k];
+        const pct = val > 0 ? Math.max(10, Math.round((val / maxW) * 100)) : 5;
+        return `<button type="button" onclick="S.weekMon='${k}';renderRecap()" class="flex-1 flex flex-col items-center justify-end h-full">
+          <span class="text-[10px] font-semibold text-neutral-500 mb-1">${val > 0 ? Math.round(val / 60) + "h" : ""}</span>
+          <div class="w-full max-w-[34px] h-14 bg-neutral-100 rounded-lg flex items-end p-0.5"><div class="w-full rounded-md ${val > 2400 ? "bg-indigo-500" : "bg-neutral-900"}" style="height:${pct}%"></div></div>
+          <span class="text-[10px] font-semibold text-neutral-400 mt-1">S${idx + 1}</span>
+        </button>`;
+      }).join("");
+
+      // --- 3. Moyenne d'heures sup / mois (en bas de Récap) ---
+      const activeMonths = new Set();
+      Object.keys(S.entries).forEach(d => {
+        const e = S.entries[d];
+        if (entryMins(e) > 0 || (e && e.off)) activeMonths.add(d.slice(0, 7));
+      });
+
+      let totalOtMins = 0;
+      activeMonths.forEach(ym => {
+        const [ay, am] = ym.split("-").map(Number);
+        const daysInMo = new Date(ay, am, 0).getDate();
+        let ow = 0, offC = 0, regM = 0;
+        for (let dd = 1; dd <= daysInMo; dd++) {
+          const dt = `${ym}-${pad(dd)}`;
+          const inf = dayInfo(dt);
+          const en = S.entries[dt] || null;
+          const mn = entryMins(en);
+          if (inf.isOpenWeekday) {
+            ow++;
+            if (en && en.off) offC++;
+          }
+          if (mn > 0 && !inf.isSunHol) regM += mn;
+        }
+        const tgtM = Math.max(0, (ow - offC) * 480);
+        totalOtMins += Math.max(0, regM - tgtM);
+      });
+
+      const mCount = activeMonths.size;
+      const avgOtMins = mCount > 0 ? Math.round(totalOtMins / mCount) : 0;
+      const avgValEl = document.getElementById("avgOtVal");
+      avgValEl.textContent = `+${fmtHM(avgOtMins)} / mois`;
+      avgValEl.className = `text-xl font-bold tracking-tight ${avgOtMins > 0 ? "text-indigo-700" : "text-neutral-500"}`;
+      document.getElementById("avgOtSub").textContent = mCount > 0
+        ? `Cumul +${fmtHM(totalOtMins)} sur ${mCount} mois travaillé${mCount > 1 ? "s" : ""}`
+        : "Aucun mois travaillé";
+    }
+
+    // ===========================================================
+    // ONGLET 2 : DÉPENSES & FACTURES
+    // ===========================================================
+    function renderExpenses(G) {
+      document.getElementById("expBalance").textContent = fmtYen(G.balance);
+      document.getElementById("expTrans").textContent = fmtYen(G.trans);
+      document.getElementById("expSpec").textContent = fmtYen(G.spec);
+      document.getElementById("expReimb").textContent = fmtYen(G.reimb);
+      document.getElementById("expBadge").textContent = G.balance === 0 ? "Soldé ✓" : G.balance > 0 ? "En attente" : "Avance";
+
+      document.getElementById("listSpecials").innerHTML = G.specials.length ? G.specials.map(x => `
+        <div class="px-4 py-3 flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-semibold truncate">${esc(x.note)}</div>
+            <div class="text-xs text-neutral-400">${x.date}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="text-sm font-bold">${fmtYen(x.amt)}</span>
+            ${x.rcp
+              ? `<button type="button" onclick="openReceipt('${x.date}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold">Voir facture</button>`
+              : `<label class="cursor-pointer px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-600 text-xs font-semibold hover:bg-neutral-200">+ Facture<input type="file" accept="image/*,application/pdf" onchange="quickAttach('${x.date}',event)" class="hidden"/></label>`
+            }
+            <button type="button" onclick="openSpecModal('${x.date}')" class="px-1.5 py-1 text-xs text-neutral-400 hover:text-neutral-900" title="Modifier">✎</button>
+          </div>
+        </div>
+      `).join("") : `<div class="p-5 text-center text-xs text-neutral-400">Aucune dépense spéciale enregistrée.</div>`;
+
+      const rList = [...S.reimbs].sort((a, b) => b.date.localeCompare(a.date));
+      document.getElementById("listReimbs").innerHTML = rList.length ? rList.map(r => `
+        <div class="px-4 py-3 flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-semibold text-neutral-800">${r.date}</div>
+            ${r.note ? `<div class="text-xs text-neutral-400 truncate">${esc(r.note)}</div>` : ""}
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="text-sm font-bold text-emerald-600">+${fmtYen(r.amount)}</span>
+            <button type="button" onclick="openReimbModal('${r.id}')" class="w-7 h-7 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100" title="Modifier">✎</button>
+            <button type="button" onclick="delReimb('${r.id}')" class="w-7 h-7 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50" title="Supprimer">✕</button>
+          </div>
+        </div>
+      `).join("") : `<div class="p-5 text-center text-xs text-neutral-400">Aucun remboursement enregistré.</div>`;
+
+      const mKeys = Object.keys(G.monthTrans).sort().reverse();
+      document.getElementById("listMonthTrans").innerHTML = mKeys.length ? mKeys.map(ym => {
+        const [y, m] = ym.split("-").map(Number);
+        const lbl = new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+        return `<div class="px-4 py-3 flex items-center justify-between">
+          <div>
+            <div class="text-sm font-semibold capitalize">${lbl}</div>
+            <div class="text-xs text-neutral-400">${G.monthTrans[ym].days} jour${G.monthTrans[ym].days > 1 ? "s" : ""}</div>
+          </div>
+          <span class="text-sm font-bold">${fmtYen(G.monthTrans[ym].amt)}</span>
+        </div>`;
+      }).join("") : `<div class="p-5 text-center text-xs text-neutral-400">Aucun frais de transport.</div>`;
+    }
+
+    function openReimbModal(editId = "") {
+      const G = globalStats();
+      const existing = editId ? S.reimbs.find(r => r.id === editId) : null;
+      document.getElementById("rmbModalTitle").textContent = existing ? "Modifier le remboursement" : "Nouveau remboursement";
+      document.getElementById("rmbId").value = existing ? existing.id : "";
+      document.getElementById("rmbAmt").value = existing ? existing.amount : (G.balance > 0 ? G.balance : "");
+      document.getElementById("rmbDate").value = existing ? existing.date : S.date;
+      document.getElementById("rmbNote").value = existing ? (existing.note || "") : "";
+      document.getElementById("btnSettle").classList.toggle("hidden", Boolean(existing) || G.balance <= 0);
+      openModal("modReimb");
+    }
+
+    function settleAll() {
+      const G = globalStats();
+      if (G.balance > 0) document.getElementById("rmbAmt").value = G.balance;
+    }
+
+    function saveReimb(ev) {
+      ev.preventDefault();
+      const id = document.getElementById("rmbId").value;
+      const amount = Number(document.getElementById("rmbAmt").value) || 0;
+      const date = document.getElementById("rmbDate").value;
+      const note = document.getElementById("rmbNote").value.trim();
+      if (amount <= 0 || !date) return;
+
+      if (id) {
+        const idx = S.reimbs.findIndex(r => r.id === id);
+        if (idx !== -1) S.reimbs[idx] = { id, date, amount, note };
+      } else {
+        S.reimbs.push({ id: "r" + Date.now(), date, amount, note });
+      }
+      closeModal("modReimb");
+      saveState(true);
+      renderAll();
+      toast("Remboursement enregistré");
+    }
+
+    function delReimb(id) {
+      S.reimbs = S.reimbs.filter(r => r.id !== id);
+      saveState(true);
+      renderAll();
+      toast("Remboursement supprimé");
+    }
+
+    function openSpecModal(d = "") {
+      pendingSpecFile = null;
+      const dt = d || S.date;
+      document.getElementById("spDate").value = dt;
+      document.getElementById("spFile").value = "";
+      fillSpecModal(dt);
+      openModal("modSpec");
+    }
+
+    function fillSpecModal(d) {
+      const e = S.entries[d];
+      document.getElementById("spAmt").value = e && e.spec ? e.spec : "";
+      document.getElementById("spNote").value = e && e.note ? e.note : "";
+      document.getElementById("spFileLbl").textContent = e && e.rcp
+        ? `Facture : ${e.rcp.name}`
+        : "Joindre une facture (Photo / PDF)";
+    }
+
+    function pickSpecFile(ev) {
+      const f = ev.target.files[0];
+      if (!f) return;
+      pendingSpecFile = f;
+      document.getElementById("spFileLbl").textContent = f.name;
+    }
+
+    async function saveSpecModal(ev) {
+      ev.preventDefault();
+      const d = document.getElementById("spDate").value;
+      const amt = Number(document.getElementById("spAmt").value) || 0;
+      const note = document.getElementById("spNote").value.trim();
+      const e = S.entries[d] || { start: "", end: "", brk: 0, trans: 0, spec: 0, note: "", off: null, rcp: null };
+      e.spec = amt;
+      e.note = note;
+      if (pendingSpecFile) {
+        if (e.rcp) await dbDel(e.rcp.id);
+        const id = "rcp_" + d + "_" + Date.now();
+        await dbPut(id, pendingSpecFile);
+        e.rcp = { id, name: pendingSpecFile.name, type: pendingSpecFile.type };
+      }
+      S.entries[d] = e;
+      closeModal("modSpec");
+      saveState(true);
+      if (d === S.date) loadForm();
+      renderAll();
+      toast("Dépense spéciale enregistrée");
+    }
+
+    async function quickAttach(d, ev) {
+      const f = ev.target.files[0];
+      if (!f || !S.entries[d]) return;
+      if (S.entries[d].rcp) await dbDel(S.entries[d].rcp.id);
+      const id = "rcp_" + d + "_" + Date.now();
+      await dbPut(id, f);
+      S.entries[d].rcp = { id, name: f.name, type: f.type };
+      saveState(true);
+      if (d === S.date) loadForm();
+      renderAll();
+      toast("Facture enregistrée");
+    }
+
+    async function openReceipt(d) {
+      const e = S.entries[d];
+      if (!e || !e.rcp) return;
+      const rec = await dbGet(e.rcp.id);
+      const body = document.getElementById("vwBody");
+      const dl = document.getElementById("vwDl");
+      document.getElementById("vwTitle").textContent = e.rcp.name;
+      if (viewerUrl) URL.revokeObjectURL(viewerUrl);
+
+      if (!rec || !rec.blob) {
+        body.innerHTML = `<p class="text-xs text-neutral-500 p-6">Fichier introuvable sur cet appareil (fais un Pull si synchronisé).</p>`;
+        dl.classList.add("hidden");
+      } else {
+        viewerUrl = URL.createObjectURL(rec.blob);
+        dl.href = viewerUrl;
+        dl.download = rec.name;
+        dl.classList.remove("hidden");
+        body.innerHTML = (rec.type || "").includes("pdf")
+          ? `<iframe src="${viewerUrl}" class="w-full h-[65vh] rounded-xl bg-white"></iframe>`
+          : `<img src="${viewerUrl}" alt="Facture" class="max-h-[65vh] rounded-xl object-contain" />`;
+      }
+      openModal("modViewer");
+    }
+
+    function closeViewer() {
+      if (viewerUrl) {
+        URL.revokeObjectURL(viewerUrl);
+        viewerUrl = null;
+      }
+      closeModal("modViewer");
+    }
+
+    // ===========================================================
+    // ONGLET 1 : CONGÉS & JOURS FÉRIÉS EN ANGLAIS
+    // ===========================================================
+    function renderConges(G) {
+      document.getElementById("cgComp").textContent = `${G.compAvail} j`;
+      document.getElementById("cgCompSub").textContent = `${G.compEarned} gagné${G.compEarned > 1 ? "s" : ""} - ${G.compUsed} utilisé${G.compUsed > 1 ? "s" : ""}`;
+      document.getElementById("cgPto").textContent = `${G.ptoAvail} / ${S.quota} j`;
+      document.getElementById("cgPtoSub").textContent = `${G.ptoUsed} jour${G.ptoUsed > 1 ? "s" : ""} posé${G.ptoUsed > 1 ? "s" : ""}`;
+
+      document.getElementById("listWorkedSunHol").innerHTML = G.workedSH.length ? G.workedSH.map(x => `
+        <button type="button" onclick="setDate('${x.date}');goTab('journee')" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-neutral-50">
+          <div class="min-w-0 pr-2">
+            <div class="text-sm font-semibold">${x.date} <span class="text-xs font-semibold text-amber-700 ml-1">• ${esc(x.label)}</span></div>
+            ${x.note ? `<div class="text-xs text-neutral-400 truncate">${esc(x.note)}</div>` : ""}
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-sm font-bold text-amber-800">${fmtHM(x.mins)}</div>
+            <div class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 inline-block mt-0.5">+1j récup</div>
+          </div>
+        </button>
+      `).join("") : `<div class="p-5 text-center text-xs text-neutral-400">Aucun dimanche ou jour férié travaillé.</div>`;
+
+      document.getElementById("listDaysOff").innerHTML = G.daysOff.length ? G.daysOff.map(x => `
+        <div class="px-4 py-3 flex items-center justify-between gap-2">
+          <button type="button" onclick="setDate('${x.date}');goTab('journee')" class="min-w-0 flex-1 text-left">
+            <div class="text-sm font-semibold">${x.date}</div>
+            ${x.note ? `<div class="text-xs text-neutral-400 truncate">${esc(x.note)}</div>` : ""}
+          </button>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${
+              x.off === "pto" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
+            }">${x.off === "pto" ? "Congé payé" : "Récup"}</span>
+            <button type="button" onclick="removeDayOff('${x.date}')" class="w-7 h-7 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50" title="Retirer ce jour off">✕</button>
+          </div>
+        </div>
+      `).join("") : `<div class="p-5 text-center text-xs text-neutral-400">Aucun jour off posé.</div>`;
+    }
+
+    function openOffModal() {
+      document.getElementById("qoDate").value = S.date;
+      document.getElementById("qoNote").value = "";
+      setQoType("pto");
+      openModal("modOff");
+    }
+
+    function setQoType(t) {
+      qoType = t;
+      document.getElementById("qoBtnPto").className = `py-2 rounded-xl text-xs font-bold border transition ${
+        t === "pto" ? "bg-neutral-900 text-white border-neutral-900" : "bg-neutral-50 text-neutral-600 border-neutral-200"
+      }`;
+      document.getElementById("qoBtnComp").className = `py-2 rounded-xl text-xs font-bold border transition ${
+        t === "comp" ? "bg-neutral-900 text-white border-neutral-900" : "bg-neutral-50 text-neutral-600 border-neutral-200"
+      }`;
+    }
+
+    function saveQuickOff(ev) {
+      ev.preventDefault();
+      const d = document.getElementById("qoDate").value;
+      const note = document.getElementById("qoNote").value.trim();
+      if (!d) return;
+      const info = dayInfo(d);
+      if (!info.isOpenWeekday) {
+        toast("Choisis un jour ouvré (Lun–Ven hors férié)");
+        return;
+      }
+      const prev = S.entries[d] || { start: "", end: "", brk: 0, trans: 0, spec: 0, note: "", off: null, rcp: null };
+      S.entries[d] = { ...prev, start: "", end: "", brk: 0, off: qoType, note: note || prev.note };
+      closeModal("modOff");
+      saveState(true);
+      if (d === S.date) loadForm();
+      renderAll();
+      toast("Jour off posé (-8h cible)");
+    }
+
+    function removeDayOff(d) {
+      const e = S.entries[d];
+      if (!e) return;
+      e.off = null;
+      if (!e.start && !e.end && !e.trans && !e.spec && !e.note && !e.rcp) {
+        delete S.entries[d];
+      }
+      saveState(true);
+      if (d === S.date) loadForm();
+      renderAll();
+      toast("Jour off retiré");
+    }
+
+    // ===========================================================
+    // ONGLET 5 : RÉGLAGES, RESET JANVIER, EXPORT/IMPORT
+    // ===========================================================
+    function updateQuota(val) {
+      S.quota = Math.max(0, Number(val) || 10);
+      saveState(true);
+      renderAll();
+      toast("Quota congés mis à jour");
+    }
+
+    function updateTransPresets(val) {
+      const nums = val.split(",").map(x => Number(x.trim())).filter(n => !Number.isNaN(n) && n >= 0);
+      if (nums.length === 0) return;
+      while (nums.length < 5) nums.push(DEFAULT_TRANS_PRESETS[nums.length] || 0);
+      S.transPresets = nums.slice(0, 5);
+      saveState(true);
+      syncPills();
+      renderSettings();
+      toast("Tarifs favoris enregistrés");
+    }
+
+    function addCustomHoliday(ev) {
+      ev.preventDefault();
+      const d = document.getElementById("inpHolDate").value;
+      const name = document.getElementById("inpHolName").value.trim();
+      if (!d || !name) return;
+      S.customHolidays = S.customHolidays || {};
+      S.customHolidays[d] = name;
+      document.getElementById("inpHolDate").value = "";
+      document.getElementById("inpHolName").value = "";
+      saveState(true);
+      loadForm();
+      renderAll();
+      toast("Jour férié ajouté");
+    }
+
+    function delCustomHoliday(d) {
+      if (S.customHolidays && S.customHolidays[d]) {
+        delete S.customHolidays[d];
+        saveState(true);
+        loadForm();
+        renderAll();
+        toast("Jour férié retiré");
+      }
+    }
+
+    function renderSettings() {
+      document.getElementById("inpQuota").value = S.quota;
+      document.getElementById("inpPresets").value = (S.transPresets || DEFAULT_TRANS_PRESETS).join(", ");
+      const keys = Object.keys(S.customHolidays || {}).sort();
+      const box = document.getElementById("listCustomHols");
+      box.innerHTML = keys.length ? keys.map(d => `
+        <div class="py-2 flex items-center justify-between">
+          <span><strong>${d}</strong> • ${esc(S.customHolidays[d])}</span>
+          <button type="button" onclick="delCustomHoliday('${d}')" class="text-rose-600 font-bold px-2">✕</button>
+        </div>
+      `).join("") : `<div class="text-neutral-400 pt-1">Aucun jour férié personnalisé.</div>`;
+    }
+
+    async function resetJanuary() {
+      await dbClear();
+      S.entries = {};
+      S.reimbs = [];
+      S.quota = 10;
+      S.date = "2027-01-01";
+      S.listYM = "2027-01";
+      S.weekMon = mondayOf("2027-01-01");
+      S.recapYM = "2027-01";
+      closeModal("modReset");
+      saveState(true);
+      loadForm();
+      goTab("journee");
+      toast("Prêt pour le contrat Janvier 2027");
+    }
+
+    async function reloadSeed() {
+      await dbClear();
+      S.entries = buildSeedEntries();
+      S.reimbs = JSON.parse(JSON.stringify(SEED_REIMBS));
+      S.quota = 10;
+      S.date = "2026-09-04";
+      S.listYM = "2026-09";
+      S.weekMon = mondayOf("2026-09-04");
+      S.recapYM = "2026-09";
+      closeModal("modSeed");
+      saveState(true);
+      loadForm();
+      goTab("journee");
+      toast("Stage 2026 rechargé (solde : 23 ¥)");
+    }
+
+    function downloadBlob(content, name, type) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([content], { type }));
+      a.download = name;
+      a.click();
+    }
+
+    function exportCSV() {
+      const rows = ["Date,Arrivee,Depart,Pause_min,Heures_net,DayOff,Transport_JPY,Speciale_JPY,Note"];
+      Object.keys(S.entries).sort().forEach(d => {
+        const e = S.entries[d];
+        rows.push([
+          d,
+          e.start || "",
+          e.end || "",
+          e.brk || 0,
+          (entryMins(e) / 60).toFixed(2),
+          e.off || "",
+          e.trans || 0,
+          e.spec || 0,
+          `"${String(e.note || "").replace(/"/g, '""')}"`
+        ].join(","));
+      });
+      downloadBlob(rows.join("\n"), "worklog_export.csv", "text/csv;charset=utf-8");
+    }
+
+    async function exportJSON() {
+      const receipts = await serializeReceipts();
+      const payload = { app: "worklog", version: 2, exportedAt: new Date().toISOString(), state: S, receipts };
+      downloadBlob(JSON.stringify(payload, null, 2), "worklog_backup.json", "application/json");
+    }
+
+    function importJSON(ev) {
+      const f = ev.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = async e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const incoming = parsed.state && parsed.state.entries ? parsed.state : parsed;
+          if (incoming && incoming.entries) {
+            if (parsed.receipts) await restoreReceipts(parsed.receipts);
+            S = { ...S, ...incoming };
+            saveState(true);
+            loadForm();
+            renderAll();
+            toast("Sauvegarde importée ✓");
+          } else {
+            toast("Fichier JSON non reconnu");
+          }
+        } catch (_) {
+          toast("Fichier JSON invalide");
+        }
+      };
+      r.readAsText(f);
+    }
+
+    function renderAll() {
+      const G = globalStats();
+      renderMonthList();
+      renderRecap();
+      renderExpenses(G);
+      renderConges(G);
+      renderSettings();
+    }
+
+    // Initialisation au chargement (ouverture sur l'onglet central "Journée")
+    window.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      loadGhConfig();
+      loadForm();
+      goTab("journee", false);
+      if (GH.auto && GH.token) {
+        ghPull(true);
+      }
+    });
+  </script>
+</body>
+</html>
