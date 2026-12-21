@@ -1,4 +1,4 @@
-const CACHE_NAME = 'worklog-v2';
+const CACHE_NAME = 'worklog-v3';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.png', './icon-192.png', './apple-touch-icon.png', './favicon.png', './icon.svg'];
 
 self.addEventListener('install', (e) => {

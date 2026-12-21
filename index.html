@@ -91,9 +91,6 @@
         </svg>
         <span class="text-[19px] font-bold tracking-tight text-slate-900">worklog</span>
       </div>
-      <div id="syncHeaderDot" class="hidden items-center gap-1.5 text-[11px] text-slate-400 font-medium" title="Synchronisation automatique GitHub">
-        <span id="syncDotCircle" class="w-2 h-2 rounded-full bg-emerald-500"></span>
-      </div>
     </div>
   </header>
 
@@ -554,26 +551,7 @@
     let syncStatusState = "idle"; // idle | syncing | ok | error
     let syncErrorMsg = "";
 
-    function updateHeaderSyncDot() {
-      const wrap = document.getElementById("syncHeaderDot");
-      const dot = document.getElementById("syncDotCircle");
-      if (!wrap || !dot) return;
-      if (!gistCfg.token) {
-        wrap.classList.add("hidden");
-        wrap.classList.remove("flex");
-        return;
-      }
-      wrap.classList.remove("hidden");
-      wrap.classList.add("flex");
-      dot.className = "w-2 h-2 rounded-full transition-colors";
-      if (syncStatusState === "syncing") {
-        dot.classList.add("bg-indigo-500", "sync-pulse");
-      } else if (syncStatusState === "error") {
-        dot.classList.add("bg-rose-500");
-      } else {
-        dot.classList.add("bg-emerald-500");
-      }
-    }
+    function updateHeaderSyncDot() {}
 
     // Fusion intelligente élément par élément (updatedAt vs deletedAt vs resetAt)
     // -> Les modifications et suppressions se suivent entre iPhone et Mac sans doublon !
@@ -1121,15 +1099,21 @@
 
     function renderJourneeTab() {
       const info = getDayInfo(selectedDate);
-      const entry = state.logs[selectedDate] || {
-        arrival: "",
-        departure: "",
-        breakMin: 45,
-        transport: 0,
-        other: 0,
-        note: "",
-        dayOff: null
-      };
+      const savedEntry = state.logs[selectedDate];
+      const entry = savedEntry
+        ? {
+            ...savedEntry,
+            arrival: (!savedEntry.arrival && !savedEntry.departure && !savedEntry.dayOff) ? "10:00" : savedEntry.arrival
+          }
+        : {
+            arrival: "10:00",
+            departure: "",
+            breakMin: 45,
+            transport: 0,
+            other: 0,
+            note: "",
+            dayOff: null
+          };
       if (!state.logs[selectedDate] && info.isSpecialRestDay) {
         entry.breakMin = 0;
       }
@@ -1533,7 +1517,7 @@
     }
 
     async function saveCurrentDay() {
-      const arrival = document.getElementById("fArrival")?.value || "";
+      const rawArrival = document.getElementById("fArrival")?.value || "";
       const departure = document.getElementById("fDeparture")?.value || "";
       const breakMin = Math.max(0, Number(document.getElementById("fBreak")?.value || 0));
       const transport = Math.max(0, Number(document.getElementById("fTransport")?.value || 0));
@@ -1557,6 +1541,7 @@
       }
       pendingReceipt = undefined;
 
+      const arrival = (!departure && (dayOff || rawArrival === "10:00")) ? "" : rawArrival;
       const hasRec = Boolean(receiptsCache[selectedDate]);
       const isEmpty = !arrival && !departure && transport === 0 && other === 0 && !note && !dayOff && !hasRec;
 
@@ -1812,7 +1797,6 @@
           <div class="card-ios p-5 bg-gradient-to-br from-slate-900 to-slate-800 text-white border-0 shadow-md">
             <div class="flex items-center justify-between">
               <span class="text-xs font-medium text-slate-300">Reste à me rembourser</span>
-              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-slate-200">${covPct}% couvert</span>
             </div>
             <div class="text-3xl font-bold tracking-tight mt-1">${fmtYen(ex.remaining)}</div>
 
@@ -1878,6 +1862,9 @@
                             <input type="file" accept="image/*,application/pdf" class="hidden" onchange="attachReceiptDirect('${e.date}', event)" />
                           </label>
                         `}
+                        <button type="button" onclick="deleteSpecialExpense('${e.date}')" class="text-slate-400 hover:text-rose-600 p-1" title="Supprimer">
+                          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
                       </div>
                     </div>
                   `;
@@ -2165,7 +2152,7 @@
           <div class="card-ios p-4 space-y-3">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full ${!connected ? 'bg-slate-300' : (syncStatusState === 'error' ? 'bg-rose-500' : 'bg-emerald-500')}"></span>
+                <span class="w-2 h-2 rounded-full ${!connected ? 'bg-slate-300' : (syncStatusState === 'error' ? 'bg-rose-500' : (syncStatusState === 'syncing' ? 'bg-indigo-500 sync-pulse' : 'bg-emerald-500'))}"></span>
                 <span class="text-sm font-semibold text-slate-900">Synchro auto GitHub</span>
               </div>
               ${connected ? `
@@ -2396,6 +2383,30 @@
       scheduleSync();
       render();
       showToast("Remboursement supprimé");
+    }
+
+    async function deleteSpecialExpense(dateStr) {
+      const now = Date.now();
+      if (receiptsCache[dateStr]) {
+        await deleteReceiptFromDB(dateStr);
+        state.tombstones.receipts[dateStr] = now;
+      }
+      const cur = state.logs[dateStr];
+      if (cur) {
+        cur.other = 0;
+        cur.hasReceipt = false;
+        const hasWorkOrTransportOrLeave = Boolean(cur.arrival || cur.departure || (Number(cur.transport) || 0) > 0 || cur.dayOff);
+        if (!hasWorkOrTransportOrLeave) {
+          delete state.logs[dateStr];
+          state.tombstones.logs[dateStr] = now;
+        } else {
+          cur.updatedAt = now;
+        }
+      }
+      if (selectedDate === dateStr) pendingReceipt = undefined;
+      scheduleSync();
+      render();
+      showToast("Dépense spéciale supprimée");
     }
 
     let modalTempReceipt = null;
