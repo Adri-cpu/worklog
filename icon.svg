@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" fill="none">
+  <defs>
+    <linearGradient id="wb" x1="0" y1="285" x2="0" y2="715" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#4338CA"/>
+    </linearGradient>
+    <linearGradient id="wf" x1="0" y1="285" x2="0" y2="715" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+    <linearGradient id="lg" x1="725" y1="285" x2="910" y2="715" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+  </defs>
+  <line x1="95" y1="285" x2="215" y2="715" stroke="url(#wb)" stroke-width="88" stroke-linecap="round"/>
+  <line x1="335" y1="420" x2="455" y2="715" stroke="url(#wb)" stroke-width="88" stroke-linecap="round"/>
+  <line x1="215" y1="715" x2="335" y2="420" stroke="url(#wf)" stroke-width="88" stroke-linecap="round"/>
+  <line x1="455" y1="715" x2="575" y2="285" stroke="url(#wf)" stroke-width="88" stroke-linecap="round"/>
+  <polyline points="725,285 725,715 910,715" stroke="url(#lg)" stroke-width="88" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
